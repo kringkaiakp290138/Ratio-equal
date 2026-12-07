@@ -36,6 +36,7 @@
         <button class="btn sec" id="bBadges">🎖️ เหรียญของฉัน</button>
         <button class="btn sec" id="bHow">📖 วิธีเล่น</button>
       </div>
+      <button class="btn full tourbtn" id="bTour">🏟️ ทัวร์นาเมนต์ (ใส่รหัสจากครู)</button>
       <div id="netStatus" class="net"><span class="dot"></span><span>กำลังเชื่อมต่อ…</span></div>
     </div>
 
@@ -99,12 +100,23 @@
     </div>
   </section>
 
+  <!-- ===== ทัวร์นาเมนต์ ===== -->
+  <section id="sTour" class="screen">
+    <div class="panel tourpanel">
+      <div class="tools"><button class="btn gh sm" id="tBack">← หน้าหลัก</button></div>
+      <div id="tTitle"></div>
+      <div id="tMe"></div>
+      <div id="tBody"></div>
+    </div>
+  </section>
+
   <!-- ===== โต๊ะเกม ===== -->
   <section id="sGame" class="screen">
     <div class="topbar">
       <button class="btn gh sm" id="gExit" title="ออก">✕</button>
       <div id="gInfo" class="ginfo"></div>
       <div id="gStreak" class="streak"></div>
+      <button class="btn gh sm hide" id="gEye" title="แสดง/ซ่อนการ์ดในมือผู้เล่น">👁️</button>
       <button class="btn gh sm" id="gSound" title="เสียง">🔊</button>
       <button class="btn gh sm" id="gHelp" title="วิธีเล่น">?</button>
     </div>
@@ -126,6 +138,7 @@
   <script src="js/qrcode.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/tour.js"></script>
   <script src="js/app.js"></script>
   <script>document.getElementById('crYear').textContent = new Date().getFullYear() + 543;</script>
 <script>

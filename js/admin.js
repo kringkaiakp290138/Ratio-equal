@@ -39,19 +39,20 @@
   }
   firebase.initializeApp(cfg);
   const auth = firebase.auth(), db = firebase.database();
-  let rooms = {}, profiles = {}, mistakes = {}, classes = {};
+  let rooms = {}, profiles = {}, mistakes = {}, classes = {}, tours = {};
 
   auth.onAuthStateChanged(u => {
     const teacher = u && !u.isAnonymous && !/@players\.ratio-equal\.app$/.test(u.email || '');
     $('#vLogin').classList.toggle('hide', !!teacher);
     $('#vDash').classList.toggle('hide', !teacher);
-    db.ref('rooms').off(); db.ref('profiles').off(); db.ref('mistakes').off(); db.ref('classes').off(); db.ref('config').off();
+    db.ref('rooms').off(); db.ref('profiles').off(); db.ref('mistakes').off(); db.ref('classes').off(); db.ref('config').off(); db.ref('tournaments').off();
     if (!teacher) return;
     $('#aWho').textContent = u.email;
     db.ref('rooms').on('value', s => { rooms = s.val() || {}; renderRooms(); renderKpi(); }, permErr);
     db.ref('profiles').on('value', s => { profiles = s.val() || {}; renderBoard(); renderPlayers(); renderKpi(); }, permErr);
     db.ref('mistakes').on('value', s => { mistakes = s.val() || {}; renderMistakes(); }, permErr);
     db.ref('classes').on('value', s => { classes = s.val() || {}; renderClassSelects(); renderPlayers(); }, permErr);
+    db.ref('tournaments').on('value', s => { tours = s.val() || {}; renderTours(); }, permErr);
     db.ref('config').on('value', s => { const v = s.val() || {}; $('#setCap').value = typeof v.soloCap === 'number' ? v.soloCap : 300; }, permErr);
   });
   function permErr(e) {
@@ -184,6 +185,96 @@
     if (!confirm('ล้างข้อมูลความเข้าใจผิดทั้งหมด? (ย้อนกลับไม่ได้)')) return;
     await db.ref('mistakes').remove(); toast('ล้างข้อมูลแล้ว');
   };
+
+  // ---------- ทัวร์นาเมนต์ ----------
+  const TR = window.RatioTour;
+  let openTid = null;
+  const ST_T = { open: 'รับสมัคร', running: 'กำลังแข่ง', done: 'จบแล้ว' };
+  const gameUrl = () => location.href.replace(/admin\.html.*$/, '');
+  function tfHint() {
+    const knock = $('#tfType').value === 'knock';
+    $$('.knockOnly').forEach(x => { x.style.display = knock ? '' : 'none'; });
+    const n = +$('#tfCap').value || 0;
+    if (knock) {
+      const gs = +$('#tfGroup').value, adv = +$('#tfAdv').value;
+      let left = n, rounds = 0, desc = [];
+      while (left > 1 && rounds < 10) {
+        if (left <= gs) { desc.push(`รอบชิง ${left} คน`); rounds++; break; }
+        const sizes = TR.groupSizes(left, gs);
+        desc.push(`${sizes.length} กลุ่ม (${sizes.join('+')})`);
+        left = sizes.reduce((a, z) => a + Math.max(1, Math.min(adv, z - 1)), 0); rounds++;
+      }
+      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${desc.join(' → ')} · ${rounds} รอบ ทุกกลุ่มในรอบเดียวกันแข่งพร้อมกัน` : '';
+    } else {
+      const days = n % 2 ? n : n - 1;
+      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${days} นัด นัดละ ${Math.floor(n / 2)} คู่พร้อมกัน (คู่ละ 2 เกม) รวม ${n * (n - 1) / 2} คู่${n % 2 ? ' · จำนวนคี่ มีคนพักนัดละ 1 คน' : ''}` : '';
+    }
+  }
+  ['#tfType', '#tfCap', '#tfGroup', '#tfAdv'].forEach(id => { $(id).oninput = tfHint; $(id).onchange = tfHint; });
+  tfHint();
+  $('#tfCreate').onclick = async () => {
+    const name = $('#tfName').value.trim() || 'ทัวร์นาเมนต์';
+    const cap = Math.max(2, Math.min(60, parseInt($('#tfCap').value, 10) || 0));
+    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, status: 'open', createdAt: Date.now() };
+    for (let i = 0; i < 10; i++) {
+      const tid = String(100000 + Math.floor(Math.random() * 900000));
+      const r = await db.ref('tournaments/' + tid).transaction(cur => (cur ? undefined : T));
+      if (r.committed) { toast('สร้างแล้ว รหัส ' + tid); openTour(tid); return; }
+    }
+    toast('สร้างไม่สำเร็จ ลองใหม่');
+  };
+  function renderTours() {
+    const list = Object.keys(tours).map(id => Object.assign({ id }, tours[id])).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    $('#tourList').innerHTML = list.length ? list.map(t => `<div class="tcard"><span class="nm"><b>${esc(t.name)}</b><div class="mut" style="font-size:.85rem">รหัส ${t.id} · ${TR.TYPE_TH[t.type]} · ${Object.keys(t.players || {}).length}/${t.cap} คน</div></span>
+      <span class="st ${t.status === 'running' ? 'playing' : t.status === 'done' ? 'ended' : 'lobby'}">${ST_T[t.status] || ''}</span>
+      <button class="btn sec sm" data-topen="${t.id}">เปิด</button><button class="btn gh sm" data-tdel="${t.id}">ลบ</button></div>`).join('')
+      : '<p class="mut">ยังไม่มีทัวร์นาเมนต์</p>';
+    $$('[data-topen]').forEach(b => b.onclick = () => openTour(b.dataset.topen));
+    $$('[data-tdel]').forEach(b => b.onclick = () => { if (confirm('ลบทัวร์นาเมนต์นี้? (ห้องแข่งที่ค้างอยู่ลบได้ที่แท็บห้องเล่น)')) { if (openTid === b.dataset.tdel) closeTour(); db.ref('tournaments/' + b.dataset.tdel).remove(); } });
+    if (openTid) renderTourDetail();
+  }
+  let tickTimer = null, clockTimer = null;
+  function openTour(tid) {
+    openTid = tid;
+    $('#tourHome').classList.add('hide');
+    renderTourDetail();
+    clearInterval(tickTimer); clearInterval(clockTimer);
+    // เครื่องครูช่วยเดินระบบ (เริ่มรอบ สร้างห้อง อ่านผล) ทุก 3 วินาที
+    tickTimer = setInterval(() => { const t = tours[openTid]; if (t && t.status !== 'done') TR.tick(db, openTid, 'admin-' + auth.currentUser.uid, Date.now()).catch(e => console.warn(e)); }, 3000);
+    clockTimer = setInterval(() => { $$('[data-count]').forEach(x => { x.textContent = 'เริ่มใน ' + Math.max(0, Math.ceil((+x.dataset.count - Date.now()) / 1000)) + ' วิ'; }); }, 1000);
+  }
+  function closeTour() { openTid = null; clearInterval(tickTimer); clearInterval(clockTimer); $('#tourDetail').innerHTML = ''; $('#tourHome').classList.remove('hide'); }
+  function renderTourDetail() {
+    const raw = tours[openTid];
+    if (!raw) { closeTour(); return; }
+    const T = TR.normalize(JSON.parse(JSON.stringify(raw)));
+    const link = gameUrl() + '?tour=' + openTid;
+    const ps = Object.keys(T.players).map(k => Object.assign({ k }, T.players[k])).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    let qr = '';
+    try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag(4, 2); } catch (e) { }
+    let h = `<div class="tools"><button class="btn gh sm" id="tdBack">← กลับรายการ</button></div>
+      <div class="thead"><div class="qr">${qr}</div><div>
+        <div class="mut">ให้นักเรียนสแกน QR หรือกดลิงก์ แล้วกดสมัครแข่ง (ต้องสมัครสมาชิกก่อน)</div>
+        <div><b style="font-size:1.3rem">${esc(T.name)}</b> · ${TR.TYPE_TH[T.type]} · <span class="st ${T.status === 'running' ? 'playing' : T.status === 'done' ? 'ended' : 'lobby'}">${ST_T[T.status]}</span></div>
+        <div>รหัสทัวร์ <span class="tcode">${openTid}</span></div>
+        <div class="mut" style="font-size:.85rem;word-break:break-all">${esc(link)}</div>
+        <div class="tools" style="margin-top:8px"><button class="btn sec sm" id="tdCopy">📋 คัดลอกลิงก์</button>
+        ${T.status === 'open' ? `<button class="btn sm" id="tdStart" ${ps.length < 2 ? 'disabled' : ''}>▶ เริ่มแข่งเลยด้วยผู้สมัคร ${ps.length} คน</button>` : ''}</div>
+        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'}</div>
+      </div></div>
+      <h3>ผู้สมัคร ${ps.length}/${T.cap} คน</h3>
+      <div class="setcards" style="margin-bottom:10px">${ps.map(p => `<span class="pool">${esc(p.name)} <span class="mut" style="font-size:.8rem">${esc(p.cls || '')}</span>${T.status === 'open' ? ` <button class="btn gh sm" data-kick="${esc(p.k)}">✕</button>` : ''}</span>`).join('') || '<span class="mut">ยังไม่มีผู้สมัคร</span>'}</div>`;
+    h += TR.html(T, { now: Date.now(), watch: code => ` <a class="btn gh sm" href="${gameUrl()}?watch=${code}" target="_blank" rel="noopener">👁️ ชม</a>` });
+    $('#tourDetail').innerHTML = h;
+    $('#tdBack').onclick = closeTour;
+    $('#tdCopy').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว'), () => prompt('คัดลอกลิงก์', link)); };
+    const st = $('#tdStart');
+    if (st) st.onclick = async () => {
+      if (!confirm(`เริ่มแข่งด้วยผู้สมัคร ${ps.length} คน? หลังเริ่มแล้วจะรับสมัครเพิ่มไม่ได้`)) return;
+      await db.ref('tournaments/' + openTid).transaction(cur => { if (!cur) return; const X = TR.normalize(cur); if (X.status !== 'open') return; const out = TR.start(X, Date.now()); return out ? JSON.parse(JSON.stringify(out)) : undefined; });
+    };
+    $$('[data-kick]').forEach(b => b.onclick = () => { if (confirm('เอาผู้เล่นคนนี้ออกจากรายการ?')) db.ref(`tournaments/${openTid}/players/${b.dataset.kick}`).remove(); });
+  }
 
   // ---------- ห้องเรียน + ผู้เล่นที่สมัคร ----------
   const DOMAIN = 'players.ratio-equal.app';

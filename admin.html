@@ -38,6 +38,14 @@
     .rsadd { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin: 10px 0 14px; }
     .rsadd textarea { width: 100%; min-height: 110px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(15,23,42,.6); color: var(--txt); font: inherit; }
     .pin { font: 800 1.15rem 'Prompt'; letter-spacing: 3px; color: #fde68a; }
+    .tform { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 8px; }
+    .tform label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+    .tcard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); margin-bottom: 8px; }
+    .tcard .nm { flex: 1; min-width: 200px; }
+    .thead { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; margin-bottom: 12px; }
+    .thead .qr { background: #fff; border-radius: 12px; padding: 6px; line-height: 0; }
+    .thead .qr svg { width: 100%; height: auto; }
+    .tcode { font: 800 2.2rem 'Prompt'; letter-spacing: 6px; color: #fde68a; }
     .err { color: #fca5a5; margin-top: 8px; min-height: 1.2em; }
     .scroll { overflow-x: auto; }
   </style>
@@ -69,6 +77,7 @@
       </div>
       <div class="tabs">
         <button class="btn gh on" data-tab="tRooms">🏠 ห้องเล่น</button>
+        <button class="btn gh" data-tab="tTour">🏆 ทัวร์นาเมนต์</button>
         <button class="btn gh" data-tab="tRoster">👩‍🎓 ผู้เล่นและห้องเรียน</button>
         <button class="btn gh" data-tab="tBoard">🏆 กระดานอันดับ</button>
         <button class="btn gh" data-tab="tMiss">🧠 ความเข้าใจผิด</button>
@@ -82,6 +91,25 @@
           <button class="btn red sm" id="rmAll">ลบทุกห้อง</button>
         </div>
         <div class="scroll"><table><thead><tr><th>รหัสห้อง</th><th>สถานะ</th><th>ผู้เล่น</th><th>สร้างเมื่อ</th><th></th></tr></thead><tbody id="roomRows"></tbody></table></div>
+      </div>
+
+      <div id="tTour" class="panel tab hide">
+        <div id="tourDetail"></div>
+        <div id="tourHome">
+          <h3 style="margin-top:0">สร้างทัวร์นาเมนต์ใหม่</h3>
+          <div class="tform">
+            <label>ชื่อรายการ<input id="tfName" maxlength="60" placeholder="เช่น ศึกอัตราส่วน ม.1/1"></label>
+            <label>รูปแบบ<select id="tfType"><option value="knock">แบ่งกลุ่ม แข่งเป็นรอบ จนถึงรอบชิง</option><option value="league">ลีก พบกันหมด (1 ต่อ 1 คู่ละ 2 เกม)</option></select></label>
+            <label>จำนวนผู้แข่ง (ครบแล้วเริ่มเอง)<input id="tfCap" type="number" min="2" max="60" value="12"></label>
+            <label>จับเวลาต่อตา<select id="tfTimer"><option value="15">15 วินาที</option><option value="20" selected>20 วินาที</option><option value="30">30 วินาที</option><option value="45">45 วินาที</option><option value="60">60 วินาที</option><option value="0">ไม่จับเวลา</option></select></label>
+            <label class="knockOnly">ผู้เล่นต่อกลุ่ม<select id="tfGroup"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+            <label class="knockOnly">เข้ารอบกลุ่มละ<select id="tfAdv"><option value="1">1 คน</option><option value="2" selected>2 คน</option><option value="3">3 คน</option></select></label>
+          </div>
+          <p class="mut" id="tfHint" style="font-size:.9rem"></p>
+          <button class="btn" id="tfCreate">➕ สร้างทัวร์นาเมนต์</button>
+          <h3>รายการทั้งหมด</h3>
+          <div id="tourList"></div>
+        </div>
       </div>
 
       <div id="tRoster" class="panel tab hide">
@@ -147,7 +175,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
+  <script src="js/qrcode.js"></script>
   <script src="js/cards.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/tour.js"></script>
   <script src="js/admin.js"></script>
 </body>
 </html>

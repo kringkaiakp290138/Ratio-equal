@@ -26,6 +26,15 @@
         ".validate": "newData.child('xp').isNumber() && newData.child('player').isString() && newData.child('player').val().length <= 30"
       }
     },
+    "tournaments": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".indexOn": ["createdAt"],
+      "$tid": {
+        ".write": "auth != null && (auth.token.email == 'TEACHER_EMAIL' || (data.exists() && newData.exists() && auth.token.email.endsWith('@players.ratio-equal.app')))",
+        ".validate": "$tid.matches(/^[0-9]{6}$/)"
+      }
+    },
     "mistakes": {
       ".read": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
       ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
