@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>หลังบ้านครู · เกมการ์ดอัตราส่วนที่เท่ากัน</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="admin.webmanifest">
+  <link rel="icon" type="image/png" href="admin-icon-192.png">
+  <link rel="apple-touch-icon" href="admin-apple-touch-icon.png">
+  <meta name="theme-color" content="#1e1b4b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="หลังบ้าน 8 ทิศ">
   <style>
     body { padding: 16px; }
     .wrap { max-width: 1100px; margin: 0 auto; }
@@ -180,5 +187,11 @@
   <script src="js/engine.js"></script>
   <script src="js/tour.js"></script>
   <script src="js/admin.js"></script>
+  <script>
+    // ติดตั้งหลังบ้านเป็นแอปแยกจากตัวเกม
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('sw', e); });
+    }
+  </script>
 </body>
 </html>
