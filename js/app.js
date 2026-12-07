@@ -1,0 +1,1013 @@
+/* =========================================================
+   หน้าเกมนักเรียน: โหมดเดี่ยว (บอท) + ออนไลน์ (Firebase) + Gamification
+   ========================================================= */
+(function () {
+  'use strict';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const C = window.RatioCards, E = window.RatioEngine;
+  const D = () => E.deck(G.state);   // สำรับของเกมปัจจุบัน (สุ่มใหม่ทุกเกม)
+  const LV_TH = { easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก' };
+  const BOT_NAMES = ['บอทกล้วย', 'บอทมะม่วง', 'บอทมังคุด', 'บอทแตงโม', 'บอทส้มโอ', 'บอทลำไย'];
+  const TIMERS = [[0, 'ไม่จับเวลา'], [15, '15 วินาที'], [20, '20 วินาที'], [30, '30 วินาที'], [45, '45 วินาที'], [60, '60 วินาที']];
+  const MAX_SEATS = 6;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------------- Firebase ---------------- */
+  let db = null, auth = null, uid = null, serverOffset = 0, online = false;
+  const nowMs = () => Date.now() + (G.mode === 'online' ? serverOffset : 0);
+
+  function setNet(ok, msg) {
+    online = ok;
+    const el = $('#netStatus');
+    el.classList.toggle('on', ok);
+    el.innerHTML = `<span class="dot"></span><span>${esc(msg)}</span>`;
+    ['#bCreate', '#bJoin'].forEach(s => { $(s).disabled = !ok; });
+  }
+
+  function initFirebase() {
+    const cfg = window.FIREBASE_CONFIG || {};
+    if (!cfg.apiKey || !cfg.databaseURL || typeof firebase === 'undefined') {
+      setNet(false, 'ยังไม่ได้ตั้งค่า Firebase — เล่นเดี่ยวกับบอทได้อย่างเดียว');
+      return;
+    }
+    try {
+      firebase.initializeApp(cfg);
+      auth = firebase.auth(); db = firebase.database();
+    } catch (e) { setNet(false, 'ตั้งค่า Firebase ไม่ถูกต้อง: ' + e.message); return; }
+    db.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
+    setNet(false, 'กำลังเชื่อมต่อ…');
+    auth.onAuthStateChanged(u => {
+      if (!u) {
+        auth.signInAnonymously().catch(e => setNet(false, 'เชื่อมต่อไม่ได้: ' + e.message));
+        return;
+      }
+      uid = u.uid;
+      setNet(true, 'ออนไลน์แล้ว — เล่นกับเพื่อนต่างเครื่องได้');
+      db.ref('config').on('value', c => { const v = c.val() || {}; CFG.soloCap = (typeof v.soloCap === 'number') ? v.soloCap : 300; });
+      restoreLogin();
+    });
+  }
+
+  /* ---------------- โปรไฟล์ / Gamification ---------------- */
+  const TITLES = ['ผู้ฝึกหัด', 'นักจับคู่', 'นักเทียบส่วน', 'นักย่อส่วน', 'นักคูณไขว้', 'ยอดนักอัตราส่วน', 'เซียนอัตราส่วน', 'ปรมาจารย์อัตราส่วน'];
+  const BADGES = [
+    { id: 'first', ic: '🎯', name: 'ก้าวแรก', desc: 'ลงการ์ดถูกครั้งแรก', t: p => p.correct >= 1 },
+    { id: 'streak5', ic: '🔥', name: 'ไฟลุก', desc: 'ลงถูกติดกัน 5 ครั้งในเกมเดียว', t: (p, c) => c.st.best >= 5 },
+    { id: 'perfect', ic: '💎', name: 'ไร้ที่ติ', desc: 'ลงหมดมือโดยไม่วางผิดเลย', t: (p, c) => c.out && c.st.wrong === 0 },
+    { id: 'speed', ic: '⚡', name: 'สายฟ้า', desc: 'ลงถูกภายใน 3 วินาที 5 ครั้งในเกมเดียว', t: (p, c) => c.st.fast >= 5 },
+    { id: 'win1', ic: '🏆', name: 'แชมป์ครั้งแรก', desc: 'ได้อันดับ 1 ครั้งแรก', t: p => p.wins >= 1 },
+    { id: 'hardbot', ic: '🤖', name: 'ปราบบอทยาก', desc: 'ได้อันดับ 1 ในเกมที่มีบอทระดับยาก', t: (p, c) => c.rank === 1 && c.hard },
+    { id: 'pic20', ic: '🖼️', name: 'ตาไว', desc: 'ลงการ์ดภาพถูกสะสม 20 ใบ', t: p => p.pic >= 20 },
+    { id: 'games10', ic: '🎮', name: 'ขาประจำ', desc: 'เล่นครบ 10 เกม', t: p => p.games >= 10 },
+    { id: 'correct100', ic: '🎓', name: 'เซียนอัตราส่วน', desc: 'ลงการ์ดถูกสะสม 100 ใบ', t: p => p.correct >= 100 },
+    { id: 'win10', ic: '👑', name: 'ราชาอัตราส่วน', desc: 'ได้อันดับ 1 สะสม 10 ครั้ง', t: p => p.wins >= 10 }
+  ];
+  const DEF = () => ({ name: '', cls: '', no: 0, xp: 0, games: 0, wins: 0, correct: 0, wrong: 0, pic: 0, badges: {}, soloDay: '', soloXp: 0 });
+  // LOGIN = นักเรียนที่เข้าสู่ระบบ {sid, key, name, clsName, no, ok} / null = ผู้เยี่ยมชม (เล่นได้ แต่ไม่ได้ XP)
+  let LOGIN = (() => { try { return JSON.parse(localStorage.getItem('er_login') || 'null'); } catch (e) { return null; } })();
+  if (LOGIN) LOGIN.ok = false;
+  let P = DEF();
+  let guestName = localStorage.getItem('er_guest') || '';
+  const CFG = { soloCap: 300 };
+  const isStudent = () => !!(LOGIN && LOGIN.ok && db && uid);
+  const myName = () => (LOGIN && LOGIN.ok) ? LOGIN.name : guestName;
+  function saveLogin() { try { if (LOGIN) localStorage.setItem('er_login', JSON.stringify(LOGIN)); else localStorage.removeItem('er_login'); } catch (e) { } }
+  function levelOf(xp) {
+    let lv = 1;
+    while (xp >= 50 * lv * (lv + 1)) lv++;
+    const base = 50 * (lv - 1) * lv, next = 50 * lv * (lv + 1);
+    return { lv, base, next, title: TITLES[Math.min(lv - 1, TITLES.length - 1)], pct: (xp - base) / (next - base) };
+  }
+  const bkkDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
+  // เข้าสู่ระบบ: ห้อง + เลขที่ + รหัส 4 หลัก (ตรวจด้วยกฎฐานข้อมูล ไม่ต้องใช้เซิร์ฟเวอร์)
+  async function doLogin(clsId, no, pin) {
+    if (!db || !uid) return toast('ยังเชื่อมต่อ Firebase ไม่ได้', 'bad');
+    const key = `${clsId}_${no}_${pin}`;
+    try {
+      const v = (await db.ref('logins/' + key).get()).val();
+      if (!v) return toast('ห้อง เลขที่ หรือรหัสไม่ถูกต้อง', 'bad');
+      await db.ref('sessions/' + uid).set({ sid: v.sid, key, at: firebase.database.ServerValue.TIMESTAMP });
+      LOGIN = { sid: v.sid, key, name: v.name, clsName: v.clsName || '', no: v.no || no, ok: true };
+      saveLogin();
+      await loadRemoteProfile();
+      toast(`สวัสดี ${esc(v.name)} 👋`, 'ok');
+    } catch (e) { toast('เข้าสู่ระบบไม่ได้: ' + esc(e.message), 'bad'); }
+  }
+  async function restoreLogin() {
+    if (!LOGIN || !db || !uid) { renderProfile(); return; }
+    try {
+      await db.ref('sessions/' + uid).set({ sid: LOGIN.sid, key: LOGIN.key, at: firebase.database.ServerValue.TIMESTAMP });
+      LOGIN.ok = true;
+      await loadRemoteProfile();
+    } catch (e) {
+      LOGIN = null; saveLogin();
+      toast('รหัสของคุณถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', 'bad');
+      renderProfile();
+    }
+  }
+  async function doLogout() {
+    try { if (db && uid) await db.ref('sessions/' + uid).remove(); } catch (e) { }
+    LOGIN = null; saveLogin(); P = DEF(); renderProfile();
+  }
+  async function loadRemoteProfile() {
+    try {
+      const r = (await db.ref('profiles/' + LOGIN.sid).get()).val();
+      P = Object.assign(DEF(), r || {});
+      P.badges = (r && r.badges) || {};
+    } catch (e) { console.warn(e); P = DEF(); }
+    P.name = LOGIN.name; P.cls = LOGIN.clsName; P.no = LOGIN.no;
+    renderProfile();
+  }
+  async function pushProfile() {
+    if (!isStudent()) return;
+    const data = {
+      name: LOGIN.name, cls: LOGIN.clsName || '', no: LOGIN.no || 0, xp: P.xp, level: levelOf(P.xp).lv, games: P.games, wins: P.wins,
+      correct: P.correct, wrong: P.wrong, pic: P.pic, badges: P.badges, soloDay: P.soloDay || '', soloXp: P.soloXp || 0,
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    try { await db.ref('profiles/' + LOGIN.sid).set(data); }
+    catch (e) { console.warn('save profile', e); toast('บันทึก XP ไม่สำเร็จ ลองเข้าสู่ระบบใหม่', 'bad'); }
+  }
+  async function renderProfile() {
+    const lb = $('#loginBox'), gb = $('#guestBox');
+    if (isStudent()) {
+      lb.classList.add('hide'); gb.classList.add('hide');
+      const L = levelOf(P.xp);
+      const got = BADGES.filter(b => P.badges[b.id]).map(b => b.ic).join('');
+      $('#profileCard').innerHTML = `
+        <div class="who"><span>👤 <b>${esc(LOGIN.name)}</b> · ${esc(LOGIN.clsName)} เลขที่ ${esc(LOGIN.no)}</span><button class="btn gh sm" id="bLogout">ออกจากระบบ</button></div>
+        <div class="top"><div class="lvbadge">${L.lv}</div>
+          <div class="meta"><div class="ttl">เลเวล ${L.lv} · ${L.title}</div>
+            <div class="xpbar"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
+            <div class="nums"><span>${P.xp} XP</span><span>อีก ${L.next - P.xp} XP เลเวลถัดไป</span></div></div></div>
+        <div class="bdg">${got || '<span class="mut" style="font-size:.85rem">ยังไม่มีเหรียญ — ลองเล่นเกมแรกเลย!</span>'}</div>`;
+      $('#bLogout').onclick = doLogout;
+      return;
+    }
+    gb.classList.remove('hide');
+    $('#profileCard').innerHTML = `<div class="mut" style="font-size:.9rem">🙂 เล่นแบบ<b>ผู้เยี่ยมชม</b> — เล่นได้ทุกโหมด แต่ไม่ได้ XP และเหรียญ</div>`;
+    if (!db || !uid) { lb.classList.add('hide'); return; }
+    lb.classList.remove('hide');
+    let opts = '<option value="">— เลือกห้อง —</option>';
+    try {
+      const cl = (await db.ref('classes').get()).val() || {};
+      opts += Object.keys(cl).sort((a, b) => String(cl[a].name).localeCompare(String(cl[b].name), 'th')).map(id => `<option value="${esc(id)}">${esc(cl[id].name)}</option>`).join('');
+    } catch (e) { console.warn(e); }
+    const keep = $('#lgCls') ? $('#lgCls').value : '';
+    lb.innerHTML = `<div class="lgtitle">🔐 นักเรียนเข้าสู่ระบบ (สะสม XP และเหรียญ)</div>
+      <div class="lgrow"><select id="lgCls">${opts}</select>
+        <input id="lgNo" inputmode="numeric" maxlength="3" placeholder="เลขที่">
+        <input id="lgPin" inputmode="numeric" maxlength="4" placeholder="รหัส 4 หลัก" type="password">
+        <button class="btn sm" id="lgGo">เข้าสู่ระบบ</button></div>`;
+    if (keep) $('#lgCls').value = keep;
+    const go = () => {
+      const c = $('#lgCls').value, n = parseInt($('#lgNo').value, 10), pin = $('#lgPin').value.trim();
+      if (!c) return toast('เลือกห้องก่อน', 'bad');
+      if (!(n > 0)) return toast('พิมพ์เลขที่ให้ถูกต้อง', 'bad');
+      if (!/^\d{4}$/.test(pin)) return toast('รหัสต้องเป็นตัวเลข 4 หลัก', 'bad');
+      doLogin(c, n, pin);
+    };
+    $('#lgGo').onclick = go;
+    $('#lgPin').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+
+  // ---------- แมตช์ (หลายเกม หมุนคนเริ่ม) ----------
+  const arrO = x => x == null ? [] : Array.isArray(x) ? x : Object.keys(x).sort((p, q) => p - q).map(k => x[k]);
+  const curMatch = () => G.mode === 'solo' ? (G.soloMatch || null) : (G.mode === 'online' && G.room && G.room.match) ? G.room.match : null;
+  // เกมทั้งหมดในแมตช์จนถึงเกมปัจจุบัน → [{final:[], stats:[]}]
+  function matchGames(M, s) {
+    const res = arrO(M.results).slice(0, M.k).map(r => ({ final: arrO(r.final), stats: arrO(r.stats) }));
+    res.push({ final: s.final, stats: s.stats });
+    return res;
+  }
+  function matchStanding(M, s) {
+    const n = s.seats.length, games = matchGames(M, s);
+    const tot = Array(n).fill(0), piles = Array(n).fill(0);
+    games.forEach(g => g.final.forEach((f, i) => { tot[i] += (f && f.total) || 0; piles[i] += (f && f.piles) || 0; }));
+    const better = (a, b) => tot[a] > tot[b] || (tot[a] === tot[b] && piles[a] > piles[b]);
+    const ranks = tot.map((_, i) => 1 + tot.filter((__, j) => better(j, i)).length);
+    const order = tot.map((_, i) => i).sort((a, b) => ranks[a] - ranks[b] || a - b);
+    return { tot, piles, ranks, order, games };
+  }
+
+  // ตัวคูณ XP: เฉลี่ยจากคู่แข่งทุกคน (บอทง่าย ×0.5 ปานกลาง ×1 ยาก ×1.5 เพื่อนจริง ×2)
+  const BOT_MULT = { easy: 0.5, medium: 1, hard: 1.5 };
+  function xpMultiplier(seats, mySeat) {
+    const opp = seats.filter((_, i) => i !== mySeat);
+    if (!opp.length) return 1;
+    return opp.reduce((a, x) => a + (x.bot ? (BOT_MULT[x.level] || 1) : 2), 0) / opp.length;
+  }
+
+  // ให้ XP + เหรียญ: เกมเดียว = ตอนจบเกม / แมตช์ = ครั้งเดียวตอนจบแมตช์ · ผู้เยี่ยมชมไม่ได้ XP
+  function awardIfNeeded(s) {
+    const seat = G.mySeat;
+    if (seat < 0 || s.phase !== 'ended') return null;
+    const M = curMatch();
+    if (M && M.k < M.n - 1) return null;
+    const key = 'er_aw_' + (M ? M.id : s.gid);
+    if (G.myAward && G.myAward.key === key) return null;
+    if (!isStudent()) { G.myAward = { key, guest: true }; return G.myAward; }
+    const old = localStorage.getItem(key + '_' + LOGIN.sid);
+    if (old) { G.myAward = JSON.parse(old); return null; }
+    const n = s.seats.length;
+    let st, rank, out;
+    if (M) {
+      const ms = matchStanding(M, s);
+      st = { correct: 0, wrong: 0, fast: 0, best: 0, pic: 0 };
+      ms.games.forEach(g => {
+        const x = g.stats[seat] || {};
+        st.correct += x.correct || 0; st.wrong += x.wrong || 0; st.fast += x.fast || 0; st.pic += x.pic || 0;
+        st.best = Math.max(st.best, x.best || 0);
+      });
+      rank = ms.ranks[seat];
+      out = ms.games.some(g => g.final[seat] && g.final[seat].left === 0);
+    } else {
+      st = s.stats[seat]; rank = s.ranks[seat] || n; out = s.hands[seat].length === 0;
+    }
+    const parts = [
+      ['ลงถูก ' + st.correct + ' ใบ × 10', st.correct * 10],
+      ['ลงเร็ว ⚡ ' + st.fast + ' ครั้ง × 5', st.fast * 5],
+      ['ถูกติดกันสูงสุด 🔥 ' + st.best + ' ครั้ง', st.best >= 3 ? st.best * 2 : 0],
+      [(M ? 'โบนัสอันดับแมตช์ที่ ' : 'โบนัสอันดับที่ ') + rank, rank === 1 ? 50 : rank === 2 ? 30 : rank === 3 ? 20 : 10]
+    ];
+    const base = parts.reduce((a, b) => a + b[1], 0);
+    const mult = xpMultiplier(s.seats, seat);
+    let xp = Math.round(base * mult);
+    const notes = [`ตัวคูณคู่แข่ง ×${+mult.toFixed(2)} (${base} → ${xp})`];
+    const botOnly = s.seats.every((x, i) => i === seat || x.bot);
+    if (botOnly) {
+      const today = bkkDay();
+      if (P.soloDay !== today) { P.soloDay = today; P.soloXp = 0; }
+      const remain = Math.max(0, (CFG.soloCap || 0) - (P.soloXp || 0));
+      if (xp > remain) { notes.push(`เพดาน XP เล่นกับบอทวันนี้ ${CFG.soloCap} XP (ได้เพิ่มอีก ${remain})`); xp = remain; }
+      P.soloXp = (P.soloXp || 0) + xp;
+    }
+    const before = levelOf(P.xp).lv;
+    P.xp += xp; P.games++; if (rank === 1) P.wins++;
+    P.correct += st.correct; P.wrong += st.wrong; P.pic += st.pic;
+    const ctx = { st, rank, n, out, hard: s.seats.some(x => x.bot && x.level === 'hard') };
+    const nb = BADGES.filter(b => !P.badges[b.id] && b.t(P, ctx));
+    nb.forEach(b => { P.badges[b.id] = true; });
+    const after = levelOf(P.xp).lv;
+    G.myAward = { key, xp, parts, notes, rank, badges: nb.map(b => b.ic + ' ' + b.name), levelUp: after > before ? after : 0 };
+    try { localStorage.setItem(key + '_' + LOGIN.sid, JSON.stringify(G.myAward)); } catch (e) { }
+    pushProfile(); renderProfile();
+    return G.myAward;
+  }
+
+  // บันทึกความเข้าใจผิดให้ครูดู (เฉพาะเมื่อเชื่อมต่อ Firebase)
+  function logMistake(card, top, type) {
+    if (!db || !uid || type == null) return;
+    try {
+      const d = D(), x = d.byId(card), y = d.byId(top);
+      db.ref('mistakes').push({
+        uid, sid: isStudent() ? LOGIN.sid : '', cls: isStudent() ? LOGIN.clsName : 'ผู้เยี่ยมชม',
+        name: myName() || 'ไม่ระบุชื่อ', type, card: `${x.a}:${x.b}`, pile: `${y.a}:${y.b}`,
+        pic: !!(x.pic || y.pic), mode: G.mode || '', room: G.code || '',
+        at: firebase.database.ServerValue.TIMESTAMP
+      }).catch(e => console.warn('log mistake', e));
+    } catch (e) { console.warn(e); }
+  }
+
+  /* ---------------- เสียง ---------------- */
+  const Snd = {
+    on: localStorage.getItem('er_snd') !== '0', ctx: null,
+    t(f, d, type, v, when) {
+      if (!this.on) return;
+      try {
+        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+        const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + (when || 0);
+        o.type = type || 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(v || .12, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + (d || .12));
+        o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + (d || .12) + .02);
+      } catch (e) { }
+    },
+    ok() { this.t(660, .1); this.t(880, .16, 'sine', .12, .09); },
+    bad() { this.t(220, .28, 'square', .05); },
+    turn() { this.t(520, .08); this.t(780, .12, 'sine', .1, .08); },
+    tick() { this.t(1000, .04, 'square', .03); },
+    card() { this.t(320, .05, 'triangle', .06); },
+    win() { [523, 659, 784, 1046].forEach((f, i) => this.t(f, .2, 'triangle', .12, i * .12)); }
+  };
+
+  /* ---------------- UI helpers ---------------- */
+  function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (id === 'sGame') fitBoard(); }
+  function toast(msg, cls) {
+    const t = document.createElement('div');
+    t.className = 'toast ' + (cls || ''); t.innerHTML = msg;
+    $('#toasts').appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+    while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
+  }
+  function openModal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
+  function closeModal() { $('#modal').classList.remove('on'); }
+  $('#modal').addEventListener('click', e => {
+    if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal();
+  });
+  function floatText(txt, x, y, color) {
+    const d = document.createElement('div');
+    d.className = 'fxp'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px';
+    if (color) d.style.color = color;
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
+  }
+  function confetti() {
+    const cols = ['#f59e0b', '#22d3ee', '#a78bfa', '#22c55e', '#f472b6'];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = cols[i % cols.length];
+      c.style.animationDuration = (1.8 + Math.random() * 1.6) + 's';
+      c.style.animationDelay = Math.random() * .5 + 's';
+      document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
+    }
+  }
+  function ensureName() {
+    if (isStudent()) return true;
+    const n = $('#inName').value.trim();
+    if (!n) { toast('เข้าสู่ระบบ หรือพิมพ์ชื่อผู้เยี่ยมชมก่อน', 'bad'); $('#inName').focus(); return false; }
+    guestName = n; try { localStorage.setItem('er_guest', n); } catch (e) { }
+    return true;
+  }
+  function timerOptions(sel) { return TIMERS.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join(''); }
+
+  /* ---------------- สถานะเกม ---------------- */
+  const G = {
+    mode: null, state: null, mySeat: -1, selected: null, busy: false,
+    code: null, room: null, roomRef: null, connRef: null, soloCfg: null,
+    lastSeq: -1, lastTurnSeq: -1, gid: null, myAward: null, endShown: null, botSeq: -1, lastTick: -1
+  };
+
+  function isMyTurn() { const s = G.state; return !!s && s.phase === 'playing' && s.turn === G.mySeat; }
+
+  // ทำ action: โหมดเดี่ยวทำในเครื่อง / ออนไลน์ใช้ transaction กันชนกัน
+  function doAction(fn) {
+    if (G.mode === 'solo') {
+      const st = E.normalize(JSON.parse(JSON.stringify(G.state)));
+      const out = fn(st);
+      if (!out) return Promise.resolve(false);
+      onState(E.normalize(JSON.parse(JSON.stringify(out))));
+      return Promise.resolve(true);
+    }
+    if (!G.roomRef) return Promise.resolve(false);
+    return G.roomRef.child('game').transaction(cur => {
+      if (cur === null) return;
+      const out = fn(E.normalize(cur));
+      if (!out) return;
+      return JSON.parse(JSON.stringify(out));
+    }, null, false).then(r => r.committed).catch(e => { console.warn(e); return false; });
+  }
+
+  /* ---------------- โหมดเดี่ยว ---------------- */
+  function soloSetup() {
+    if (!ensureName()) return;
+    openModal(`<h2>🤖 เล่นเดี่ยวกับบอท</h2>
+      <label>จำนวนบอท</label><select id="soBots">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} ตัว (เล่น ${n + 1} คน)</option>`).join('')}</select>
+      <label>ระดับบอท</label><select id="soLv"><option value="easy">ง่าย</option><option value="medium" selected>ปานกลาง</option><option value="hard">ยาก</option></select>
+      <label>จับเวลาต่อตา</label><select id="soTm">${timerOptions(30)}</select>
+      <label>รูปแบบการเล่น</label><select id="soMode"><option value="single">เกมเดียว</option><option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option></select>
+      <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="soGo">▶ เริ่มเกม</button></div>`);
+    $('#soGo').onclick = () => {
+      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, match: $('#soMode').value === 'match' };
+      closeModal(); startSolo();
+    };
+  }
+  function startSolo() {
+    const c = G.soloCfg;
+    const seats = [{ id: 'me', name: myName(), bot: false, level: '' }];
+    for (let i = 0; i < c.bots; i++) seats.push({ id: 'bot' + i, name: BOT_NAMES[i] + ' (' + LV_TH[c.level] + ')', bot: true, level: c.level });
+    G.mode = 'solo'; G.mySeat = 0; resetGameLocal();
+    G.soloMatch = c.match ? { id: 'solo' + Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats, results: [] } : null;
+    show('sGame');
+    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, now: Date.now(), start: 0 })));
+  }
+  function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; }
+
+  /* ---------------- โหมดออนไลน์ ---------------- */
+  async function createRoom() {
+    if (!ensureName()) return;
+    if (!db || !uid) return toast('ยังเชื่อมต่อ Firebase ไม่ได้', 'bad');
+    for (let i = 0; i < 8; i++) {
+      const code = String(10000 + Math.floor(Math.random() * 90000));
+      const now = Date.now() + serverOffset;
+      try {
+        const r = await db.ref('rooms/' + code).transaction(cur => {
+          if (cur) return;
+          return { host: uid, createdAt: now, status: 'lobby', settings: { turnTime: 30 }, members: { [uid]: { name: myName(), joinedAt: now, online: true, lv: levelOf(P.xp).lv } } };
+        });
+        if (r.committed) return enterRoom(code);
+      } catch (e) { return toast('สร้างห้องไม่ได้: ' + esc(e.message), 'bad'); }
+    }
+    toast('สร้างห้องไม่สำเร็จ ลองใหม่อีกครั้ง', 'bad');
+  }
+  function joinPrompt() {
+    if (!ensureName()) return;
+    openModal(`<h2>🔑 เข้าห้องด้วยรหัส</h2>
+      <input id="jCode" inputmode="numeric" maxlength="5" placeholder="รหัสห้อง 5 หลัก" style="font-size:1.6rem;text-align:center;letter-spacing:6px">
+      <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="jGo">เข้าห้อง</button></div>`);
+    $('#jCode').focus();
+    const go = () => { const c = $('#jCode').value.trim(); if (/^\d{5}$/.test(c)) { closeModal(); joinRoom(c); } else toast('รหัสห้องต้องเป็นตัวเลข 5 หลัก', 'bad'); };
+    $('#jGo').onclick = go;
+    $('#jCode').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  async function joinRoom(code) {
+    if (!db || !uid) return toast('ยังเชื่อมต่อ Firebase ไม่ได้', 'bad');
+    try {
+      const room = (await db.ref('rooms/' + code).get()).val();
+      if (!room) return toast('ไม่พบห้อง ' + code, 'bad');
+      const members = room.members || {};
+      const isMember = !!members[uid];
+      if (room.game && !isMember) return toast('ห้องนี้เริ่มเกมไปแล้ว', 'bad');
+      const count = Object.keys(members).length + Object.keys(room.bots || {}).length;
+      if (!isMember && count >= MAX_SEATS) return toast('ห้องเต็มแล้ว (สูงสุด 6 คน)', 'bad');
+      const me = { name: myName(), online: true, lv: levelOf(P.xp).lv };
+      if (!isMember) me.joinedAt = Date.now() + serverOffset;
+      await db.ref(`rooms/${code}/members/${uid}`).update(me);
+      enterRoom(code);
+    } catch (e) { toast('เข้าห้องไม่ได้: ' + esc(e.message), 'bad'); }
+  }
+  function enterRoom(code) {
+    detachRoom();
+    resetGameLocal();
+    G.mode = 'online'; G.code = code;
+    G.roomRef = db.ref('rooms/' + code);
+    const onRef = G.roomRef.child(`members/${uid}/online`);
+    G.connRef = db.ref('.info/connected');
+    G.connRef.on('value', s => { if (s.val() === true) { onRef.onDisconnect().set(false); onRef.set(true); } });
+    G.roomRef.on('value', onRoom);
+    $('#lbCode').textContent = code;
+    show('sLobby');
+  }
+  function detachRoom() {
+    if (G.roomRef) { G.roomRef.off(); if (uid) G.roomRef.child(`members/${uid}/online`).onDisconnect().cancel(); }
+    if (G.connRef) G.connRef.off();
+    G.roomRef = null; G.connRef = null; G.room = null;
+  }
+  function onRoom(snap) {
+    const room = snap.val();
+    if (G.mode !== 'online') return;
+    if (!room) { toast('ห้องนี้ถูกปิดแล้ว', 'bad'); detachRoom(); G.mode = null; closeModal(); show('sHome'); return; }
+    if (!room.members || !room.members[uid]) { toast('คุณออกจากห้องแล้ว'); detachRoom(); G.mode = null; closeModal(); show('sHome'); return; }
+    G.room = room;
+    if (room.game) {
+      const s = E.normalize(room.game);
+      G.mySeat = s.seats.findIndex(x => x.id === uid);
+      if (!$('#sGame').classList.contains('on')) show('sGame');
+      onState(s);
+      // หน้าจบเกมเปิดอยู่ แล้วสิทธิ์เจ้าของห้องเปลี่ยน (เช่น เจ้าของห้องหลุด) → วาดปุ่มใหม่
+      if (s.phase === 'ended' && G.endShown === s.gid && $('#modal').classList.contains('on') && G.endHost !== isHostMe()) showEnd(s);
+    } else {
+      if (G.state) { resetGameLocal(); closeModal(); }
+      show('sLobby'); renderLobby();
+    }
+  }
+  function lobbySeats(room) {
+    const m = room.members || {};
+    const humans = Object.keys(m).map(id => Object.assign({ id, bot: false }, m[id]))
+      .sort((a, b) => (a.id === room.host ? -1 : b.id === room.host ? 1 : (a.joinedAt || 0) - (b.joinedAt || 0)));
+    const bots = Object.keys(room.bots || {}).map(id => Object.assign({ id, bot: true }, room.bots[id]))
+      .sort((a, b) => (a.at || 0) - (b.at || 0));
+    return humans.concat(bots);
+  }
+  // เจ้าของห้องตัวจริง หรือ (ถ้าเจ้าของห้องหลุด) ผู้เล่นคนแรกที่ยังออนไลน์ จะทำหน้าที่แทน
+  function isHostMe() {
+    if (G.mode === 'solo') return true;
+    const r = G.room; if (!r || !uid) return false;
+    if (r.host === uid) return true;
+    const m = r.members || {};
+    if (m[r.host] && m[r.host].online) return false;
+    const order = G.state ? G.state.seats.filter(x => !x.bot).map(x => x.id) : lobbySeats(r).filter(x => !x.bot).map(x => x.id);
+    return order.find(id => m[id] && m[id].online) === uid;
+  }
+  function claimHost() { if (G.mode === 'online' && G.room && G.room.host !== uid && isHostMe()) G.roomRef.child('host').set(uid); }
+  function renderLobby() {
+    const room = G.room; if (!room) return;
+    const host = isHostMe();
+    if (host) claimHost();
+    const seats = lobbySeats(room);
+    $('#lbSeats').innerHTML = seats.map((x, i) => `
+      <div class="seat"><div class="av">${x.bot ? '🤖' : '🙂'}</div>
+        <div class="nm">${esc(x.name)}${i === 0 ? '<span class="tag">ผู้เล่นคนแรก · ผู้แจก</span>' : ''}${x.bot ? `<span class="tag c">บอท${LV_TH[x.level] || ''}</span>` : ''}${!x.bot && x.id === uid ? '<span class="tag c">ฉัน</span>' : ''}</div>
+        ${x.bot ? (host ? `<button class="btn gh sm" data-rmbot="${x.id}">ลบ</button>` : '') : `<span class="odot ${x.online ? '' : 'off'}"></span>`}
+      </div>`).join('') + `<div class="mut" style="text-align:center;font-size:.9rem">ผู้เล่น ${seats.length}/${MAX_SEATS} คน (ต้องมีอย่างน้อย 2 คน)</div>`;
+    $('#lbHost').classList.toggle('hide', !host);
+    $('#lbWait').classList.toggle('hide', host);
+    if (host) {
+      const tt = (room.settings && room.settings.turnTime) || 0;
+      $('#lbTimer').innerHTML = timerOptions(tt);
+      $('#lbMode').value = room.settings && room.settings.match ? 'match' : 'single';
+      $('#lbAddBot').disabled = seats.length >= MAX_SEATS;
+      $('#lbStart').disabled = seats.length < 2;
+    }
+    $$('[data-rmbot]').forEach(b => { b.onclick = () => G.roomRef.child('bots/' + b.dataset.rmbot).remove(); });
+  }
+  function addBot() {
+    const room = G.room; if (!room || !isHostMe()) return;
+    const seats = lobbySeats(room); if (seats.length >= MAX_SEATS) return;
+    const used = Object.values(room.bots || {}).map(b => b.base);
+    const base = BOT_NAMES.find(n => !used.includes(n)) || 'บอท';
+    const lv = $('#lbBotLv').value;
+    G.roomRef.child('bots').push({ name: base + ' (' + LV_TH[lv] + ')', base, level: lv, at: Date.now() });
+  }
+  async function startOnline() {
+    const room = G.room; if (!room || !isHostMe()) return;
+    claimHost();
+    const seats = lobbySeats(room).map(x => ({ id: x.id, name: x.name, bot: x.bot, level: x.bot ? x.level : '' }));
+    if (seats.length < 2) return toast('ต้องมีผู้เล่นอย่างน้อย 2 คน', 'bad');
+    const tt = +$('#lbTimer').value || 0;
+    const matchOn = $('#lbMode').value === 'match';
+    const game = E.newGame(seats, { turnTime: tt, now: Date.now() + serverOffset, start: 0 });
+    const match = matchOn ? { id: Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats } : null;
+    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/match': matchOn })));
+  }
+  // เกมถัดไปของแมตช์: คนเริ่มเลื่อนไปทางขวา (ตามเข็มนาฬิกา) 1 คน
+  async function nextMatchGame() {
+    const room = G.room, M = curMatch(), s = G.state;
+    if (!M || !isHostMe() || !s || s.phase !== 'ended' || M.k >= M.n - 1) return;
+    if (G.mode === 'solo') {
+      M.results[M.k] = { gid: s.gid, final: s.final, stats: s.stats };
+      M.k++;
+      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, now: Date.now(), start: M.k })));
+      return;
+    }
+    claimHost();
+    const seats = arrO(M.seats).map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' }));
+    const tt = (room.settings && room.settings.turnTime) || 0;
+    const game = E.newGame(seats, { turnTime: tt, now: Date.now() + serverOffset, start: M.k + 1 });
+    await G.roomRef.update(JSON.parse(JSON.stringify({
+      ['match/results/' + M.k]: { gid: s.gid, final: s.final, stats: s.stats }, 'match/k': M.k + 1, game
+    })));
+  }
+  async function playAgainOnline() {
+    const room = G.room; if (!room || !isHostMe()) return;
+    const upd = { game: null, status: 'lobby', match: null, host: uid };
+    Object.keys(room.members || {}).forEach(id => { if (!room.members[id].online && id !== uid) upd['members/' + id] = null; });
+    await G.roomRef.update(upd);
+  }
+  async function leaveRoom() {
+    const code = G.code, room = G.room;
+    detachRoom(); G.mode = null; resetGameLocal(); closeModal(); show('sHome');
+    if (!db || !code) return;
+    try {
+      if (room && !room.game) {
+        const members = Object.assign({}, room.members || {}); delete members[uid];
+        const left = Object.keys(members);
+        if (!left.length) await db.ref('rooms/' + code).remove();
+        else {
+          const upd = { ['members/' + uid]: null };
+          if (room.host === uid) upd.host = left.sort((a, b) => (members[a].joinedAt || 0) - (members[b].joinedAt || 0))[0];
+          await db.ref('rooms/' + code).update(upd);
+        }
+      } else {
+        await db.ref(`rooms/${code}/members/${uid}/online`).set(false);
+      }
+    } catch (e) { console.warn(e); }
+  }
+
+  // เครื่องที่ "ขับเกม" = ผู้เล่นคนแรกที่ยังออนไลน์ (ดูแลบอท + เวลา)
+  function isOnlineSeat(id) { const m = G.room && G.room.members && G.room.members[id]; return !!(m && m.online); }
+  function amDriver() {
+    if (G.mode === 'solo') return true;
+    const s = G.state; if (!s) return false;
+    const d = s.seats.find(x => !x.bot && isOnlineSeat(x.id));
+    return !!d && d.id === uid;
+  }
+
+  function driverLoop() {
+    const s = G.state;
+    if (!s || s.phase !== 'playing' || !amDriver()) return;
+    const now = nowMs();
+    if (s.turnTime > 0 && now >= s.turnStart + s.turnTime * 1000 + 300) {
+      const seq = s.turnSeq;
+      doAction(st => E.timeout(st, seq, nowMs()));
+      return;
+    }
+    const seat = s.seats[s.turn];
+    const offline = G.mode === 'online' && !seat.bot && !isOnlineSeat(seat.id);
+    const auto = seat.bot || (offline && now - s.turnStart > 4000);
+    if (auto && G.botSeq !== s.turnSeq) {
+      G.botSeq = s.turnSeq;
+      const seq = s.turnSeq, turn = s.turn, level = seat.bot ? seat.level : 'easy';
+      setTimeout(() => {
+        doAction(st => {
+          if (st.turnSeq !== seq || st.phase !== 'playing') return null;
+          const mv = E.botMove(st, turn, level);
+          const r = mv.claim ? E.claimNone(st, turn, nowMs()) : E.play(st, turn, mv.card, mv.pile, nowMs());
+          return r.error ? null : r.state;
+        });
+      }, offline ? 600 : E.botDelay(level));
+    }
+  }
+  setInterval(driverLoop, 400);
+
+  /* ---------------- รับสถานะใหม่ ---------------- */
+  const sign = v => (v > 0 ? '+' : '') + v;
+  function onState(s) {
+    const isNew = s.gid !== G.gid;
+    if (isNew) { if (G.gid) closeModal(); G.gid = s.gid; G.lastSeq = s.seq; G.lastTurnSeq = -1; G.endShown = null; G.selected = null; G.botSeq = -1; Snd.card(); }
+    G.state = s;
+    const last = s.last || {};
+    let popPile = -1, shakePile = -1;
+    if (!isNew && last.seq > G.lastSeq) {
+      G.lastSeq = last.seq;
+      const mine = last.seat === G.mySeat;
+      const who = s.seats[last.seat] ? esc(s.seats[last.seat].name) : '';
+      if (last.type === 'play') {
+        popPile = last.pile;
+        if (!mine) {
+          Snd.card();
+          if (last.collected) toast(`🗂️ ${who} เก็บกองทิศ${E.DIRS[last.pile]} ได้ ${sign(last.csum)} แต้ม`);
+          if (last.out) toast(`🎉 ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
+        }
+      } else if (last.type === 'wrong') {
+        shakePile = last.pile;
+        if (!mine) toast(`❌ ${who} วางผิดกอง จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+      } else if (last.type === 'badclaim') {
+        if (!mine) toast(`❌ ${who} กดจั่วทั้งที่มีใบลงได้ จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+      } else if (last.type === 'drawfound') {
+        if (!mine) toast(`🂠 ${who} ไม่มีใบเท่ากัน จั่วไป ${last.n} ใบ`);
+      } else if (last.type === 'pass') {
+        toast(`${mine ? 'คุณ' : who} ไม่มีใบเท่ากัน และกองจั่วหมดแล้ว — ผ่านตา`);
+      } else if (last.type === 'timeout') {
+        if (mine) { Snd.bad(); toast('⏰ หมดเวลา! จั่วโทษ 1 ใบ และหัก 1 แต้ม', 'bad'); }
+        else toast(`⏰ ${who} หมดเวลา จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+      } else if (last.type === 'skip') {
+        if (mine) { Snd.bad(); toast('⏭ เจ้าของห้องข้ามตาคุณ จั่วโทษ 1 ใบ และหัก 1 แต้ม', 'bad'); }
+        else toast(`⏭ ข้ามตา ${who} จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+      }
+    }
+    if (s.mustPlay >= 0 && s.turn === G.mySeat) G.selected = s.mustPlay;
+    if (G.selected !== null && (!s.hands[G.mySeat] || !s.hands[G.mySeat].includes(G.selected))) G.selected = null;
+    if (s.phase === 'playing' && s.turn === G.mySeat && s.turnSeq !== G.lastTurnSeq) { G.lastTurnSeq = s.turnSeq; Snd.turn(); }
+    renderGame(isNew, popPile, shakePile);
+
+    awardIfNeeded(s);
+    if (s.phase === 'ended' && G.endShown !== s.gid) { G.endShown = s.gid; setTimeout(() => showEnd(s), 700); }
+  }
+
+  /* ---------------- วาดโต๊ะเกม ---------------- */
+  function fitBoard() {
+    const w = $('#gWrap'); if (!w) return;
+    const size = Math.max(220, Math.min(w.clientWidth, w.clientHeight, 900) - 34);
+    $('#gBoard').style.setProperty('--bs', size + 'px');
+    document.documentElement.style.setProperty('--bs', size + 'px');
+  }
+  window.addEventListener('resize', fitBoard);
+  if (window.ResizeObserver) new ResizeObserver(fitBoard).observe($('#gWrap'));
+
+  function renderGame(isNew, popPile, shakePile) {
+    const s = G.state; if (!s) return;
+    const n = s.seats.length, me = G.mySeat;
+    const myTurn = isMyTurn();
+    const must = myTurn && s.mustPlay >= 0;
+    // หัวเกม
+    const sc = s.score[me] || { pts: 0, piles: 0, pen: 0 };
+    const M = curMatch();
+    $('#gInfo').innerHTML = `${G.mode === 'online' ? 'ห้อง ' + esc(G.code) : 'เล่นเดี่ยว'}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''} · <b class="myscore">⭐ ${sc.pts - (sc.pen || 0)} แต้ม · 🗂️ ${sc.piles} กอง</b>${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`;
+    const st = s.stats[me];
+    $('#gStreak').textContent = st && st.streak >= 2 ? `🔥×${st.streak}` : '';
+    $('#gStreak').classList.toggle('hot', !!(st && st.streak >= 3));
+    // คู่แข่ง (เรียงตามเข็มนาฬิกาจากเรา)
+    let opp = '';
+    for (let k = 1; k < n; k++) {
+      const i = (me + k) % n, x = s.seats[i];
+      const out = s.out.includes(i);
+      const off = G.mode === 'online' && !x.bot && !isOnlineSeat(x.id);
+      opp += `<div class="opp ${s.turn === i && s.phase === 'playing' ? 'turn' : ''} ${out ? 'done' : ''} ${off ? 'off' : ''}">
+        <div class="av">${x.bot ? '🤖' : '🙂'}</div><span class="nm">${esc(x.name)}</span>
+        <span class="cnt">${out ? '✅' : '🂠' + s.hands[i].length}</span><span class="osc">⭐${s.score[i].pts - (s.score[i].pen || 0)}</span></div>`;
+    }
+    $('#gOpps').innerHTML = opp;
+    // กระดาน 8 ทิศ
+    const canDrop = myTurn && G.selected !== null;
+    let h = '<div class="ring"></div>';
+    s.piles.forEach((p, i) => {
+      const a = (i * 45 - 90) * Math.PI / 180;
+      const x = 50 + 37 * Math.cos(a), y = 50 + 37 * Math.sin(a);
+      if (!p.length) {
+        h += `<div class="pile empty" style="left:${x}%;top:${y}%"><div class="rcard emptyc">ว่าง</div><span class="dir">${E.DIRS[i]}</span></div>`;
+        return;
+      }
+      const sum = E.pileSum(s, i);
+      h += `<div class="pile ${canDrop ? 'target' : ''} ${p.length === E.COLLECT - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
+        ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${E.COLLECT}</span>
+        <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${E.DIRS[i]}</span></div>`;
+    });
+    h += `<div class="drawpile"><div class="back">⚖️</div><span>${s.draw.length}</span><small>กองจั่ว</small></div>`;
+    $('#gBoard').innerHTML = h;
+    // มือเรา
+    const hand = me >= 0 ? s.hands[me] : [];
+    $('#gHand').innerHTML = hand.map((id, k) =>
+      `<button class="hcard ${G.selected === id ? 'sel' : ''} ${must && id !== s.mustPlay ? 'lock' : ''} ${isNew ? 'deal' : ''}" data-card="${id}" style="${isNew ? `animation-delay:${k * 0.12}s` : ''}">${D().cardHTML(id, '', s.pts[id])}</button>`).join('');
+    $('#gHand').classList.toggle('wait', !myTurn);
+    // ปุ่มจั่ว
+    $('#gDraw').classList.toggle('hide', !(myTurn && !must));
+    updateSkip();
+    // ข้อความสถานะ
+    const stEl = $('#gStatus');
+    stEl.classList.toggle('me', myTurn);
+    if (s.phase === 'ended') stEl.textContent = '🏁 เกมจบแล้ว';
+    else if (s.out.includes(me)) stEl.textContent = '🎉 คุณลงหมดมือแล้ว (+3 แต้ม) — รอเพื่อนเล่นจนครบรอบ';
+    else if (must) stEl.textContent = '🂠 จั่วได้ใบที่ลงได้แล้ว! ต้องลงใบที่ไฮไลต์ทันที';
+    else if (myTurn) stEl.textContent = G.selected === null ? '👉 ตาของคุณ! แตะเลือกการ์ด 1 ใบ (ถ้าไม่มีใบเท่ากัน กดจั่ว)' : '👉 แตะกองที่เท่ากัน (หรือลากการ์ดขึ้นไปวาง)';
+    else stEl.textContent = `⏳ ตาของ ${s.seats[s.turn].name}…`;
+    fitBoard();
+    updateTimer();
+  }
+
+  function updateTimer() {
+    const s = G.state, bar = $('#gTimer');
+    if (!s || !$('#sGame').classList.contains('on')) return;
+    if (!s.turnTime || s.phase !== 'playing') { bar.style.width = '100%'; bar.style.background = 'rgba(255,255,255,.15)'; return; }
+    const left = Math.max(0, s.turnStart + s.turnTime * 1000 - nowMs());
+    const pct = left / (s.turnTime * 1000);
+    bar.style.width = (pct * 100) + '%';
+    bar.style.background = pct > .5 ? 'var(--ok)' : pct > .25 ? 'var(--acc)' : 'var(--bad)';
+    const sec = Math.ceil(left / 1000);
+    if (isMyTurn() && sec <= 5 && sec > 0 && sec !== G.lastTick) { G.lastTick = sec; Snd.tick(); }
+  }
+  setInterval(updateTimer, 250);
+
+  // ปุ่มข้ามตา: เฉพาะเจ้าของห้อง เมื่อเพื่อน (คนจริง) นิ่งเกิน 15 วินาที
+  const SKIP_AFTER = 15000;
+  function updateSkip() {
+    const s = G.state, b = $('#gSkip');
+    let showIt = false;
+    if (s && G.mode === 'online' && isHostMe() && s.phase === 'playing') {
+      const x = s.seats[s.turn];
+      showIt = !!x && !x.bot && s.turn !== G.mySeat && nowMs() - s.turnStart > SKIP_AFTER;
+    }
+    b.classList.toggle('hide', !showIt);
+  }
+  setInterval(updateSkip, 500);
+  function trySkip() {
+    const s = G.state; if (!s) return;
+    claimHost();
+    const seq = s.turnSeq;
+    doAction(st => E.skip(st, seq, nowMs()));
+  }
+
+  /* ---------------- การเล่นของเรา ---------------- */
+  function selectCard(id) {
+    if (!isMyTurn()) { toast('ยังไม่ถึงตาของคุณ'); return; }
+    if (G.state.mustPlay >= 0 && id !== G.state.mustPlay) { toast('ต้องลงใบที่จั่วได้ก่อน (ใบที่ไฮไลต์)'); return; }
+    G.selected = G.selected === id ? null : id;
+    Snd.card();
+    renderGame(false, -1, -1);
+  }
+  async function tryPlay(card, pile) {
+    if (G.busy) return;
+    if (!isMyTurn()) return toast('ยังไม่ถึงตาของคุณ');
+    G.busy = true; G.selected = null;
+    let res = null, err = null;
+    const ok = await doAction(st => {
+      const r = E.play(st, G.mySeat, card, pile, nowMs());
+      if (r.error) { err = r.error; res = null; return null; }
+      err = null; res = r.res; return r.state;
+    });
+    G.busy = false;
+    if (!ok) { if (err) toast(err, 'bad'); renderGame(false, -1, -1); return; }
+    const pEl = $(`.pile[data-pile="${pile}"]`);
+    const rc = pEl ? pEl.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+    const cx = rc.left + rc.width / 2, cy = rc.top;
+    if (res.ok) {
+      Snd.ok();
+      floatText('+10 XP' + (res.fast ? ' ⚡+5' : ''), cx, cy);
+      toast('✅ ' + D().explainOk(card, res.top), 'ok');
+      if (res.collect) {
+        setTimeout(() => floatText(`🗂️ เก็บกอง ${sign(res.collect.sum)} แต้ม`, cx, cy + 40, res.collect.sum >= 0 ? '#fde68a' : '#fca5a5'), 300);
+        toast(`🗂️ เก็บกองได้ ${sign(res.collect.sum)} แต้ม (${res.collect.cards.map(c => sign(G.state.pts[c])).join(' ')})`, 'ok');
+      } else if (res.streak >= 3) setTimeout(() => floatText(`🔥 ถูกติดกัน ${res.streak}!`, cx, cy + 40, '#fb923c'), 250);
+      if (res.out) { Snd.win(); confetti(); toast('🎉 ลงหมดมือแล้ว +3 แต้ม! รอเพื่อนเล่นจนครบรอบ', 'ok'); }
+    } else {
+      Snd.bad();
+      floatText('❌ -1 แต้ม', cx, cy, '#ef4444');
+      logMistake(card, res.top, res.mistake);
+      showExplain(card, res);
+    }
+  }
+  async function tryClaim() {
+    if (G.busy) return;
+    if (!isMyTurn()) return toast('ยังไม่ถึงตาของคุณ');
+    G.busy = true; G.selected = null;
+    let res = null, err = null;
+    const ok = await doAction(st => {
+      const r = E.claimNone(st, G.mySeat, nowMs());
+      if (r.error) { err = r.error; res = null; return null; }
+      err = null; res = r.res; return r.state;
+    });
+    G.busy = false;
+    if (!ok) { if (err) toast(err, 'bad'); renderGame(false, -1, -1); return; }
+    if (!res.ok) {
+      Snd.bad();
+      logMistake(res.card, res.top, res.mistake);
+      openModal(`<h2>❌ ยังมีใบที่ลงได้อยู่นะ</h2>
+        <p style="margin:0 0 8px">ในมือของคุณยังมีการ์ดอย่างน้อย 1 ใบ ที่เท่ากับการ์ดบนกองใดกองหนึ่ง ลองหาเองอีกครั้งในตาหน้า</p>
+        <div class="exp"><div>ทำการ์ดแต่ละใบในมือให้เป็นอย่างต่ำ แล้วเทียบกับการ์ดบนทุกกอง</div><div>หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</div><div>การ์ดภาพ ให้นับจำนวนสิ่งของซ้ายและขวาก่อน</div></div>
+        <p class="mut" style="margin:10px 0 0">${res.drew >= 0 ? 'จั่วโทษ 1 ใบ' : '(กองจั่วหมดแล้ว ไม่ต้องจั่ว)'} หัก 1 แต้ม และเสียตานี้</p>
+        <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
+    } else if (res.pass) {
+      toast(`จั่ว ${res.drawn.length} ใบ ไม่เจอใบที่ลงได้ และกองจั่วหมดแล้ว — ผ่านตา`);
+    } else {
+      Snd.card();
+      toast(`🂠 จั่ว ${res.drawn.length} ใบ เจอใบที่ลงได้แล้ว! ลงใบที่ไฮไลต์ทันที`, 'ok');
+    }
+  }
+  function showExplain(card, res) {
+    openModal(`<h2>❌ ยังไม่เท่ากันนะ</h2>
+      <div class="vs">${D().cardHTML(card)}<span class="ne">≠</span>${D().cardHTML(res.top)}</div>
+      <div class="exp">${res.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
+      <p class="mut" style="margin:10px 0 0">การ์ดกลับเข้ามือ ${res.drew >= 0 ? '+ จั่วโทษ 1 ใบ' : '(กองจั่วหมดแล้ว ไม่ต้องจั่ว)'} หัก 1 แต้ม และเสียตานี้</p>
+      <p class="mut" style="margin:4px 0 0">💡 เคล็ดลับ: ทำให้เป็นอย่างต่ำ หรือคูณไขว้ a × d = b × c</p>
+      <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
+  }
+
+  // แตะเลือก / แตะกอง
+  let suppressClick = false;
+  $('#gHand').addEventListener('click', e => {
+    if (suppressClick) return;
+    const b = e.target.closest('.hcard'); if (b) selectCard(+b.dataset.card);
+  });
+  $('#gBoard').addEventListener('click', e => {
+    const p = e.target.closest('.pile'); if (!p) return;
+    if (!isMyTurn()) return toast('ยังไม่ถึงตาของคุณ');
+    if (G.selected === null) return toast('เลือกการ์ดในมือก่อน 1 ใบ');
+    tryPlay(G.selected, +p.dataset.pile);
+  });
+  // ลากการ์ดขึ้นไปวาง
+  let drag = null;
+  $('#gHand').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.hcard'); if (!el) return;
+    drag = { el, id: +el.dataset.card, x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (dy < -14 && Math.abs(dy) > Math.abs(dx)) {
+        if (!isMyTurn() || (G.state.mustPlay >= 0 && drag.id !== G.state.mustPlay)) { drag = null; return; }
+        drag.on = true; G.selected = drag.id; renderGame(false, -1, -1);
+        const gh = document.createElement('div');
+        gh.className = 'ghost'; gh.innerHTML = D().cardHTML(drag.id);
+        document.body.appendChild(gh); drag.ghost = gh;
+      } else return;
+    }
+    e.preventDefault();
+    drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const p = under && under.closest('.pile');
+    $$('.pile.hover').forEach(x => { if (x !== p) x.classList.remove('hover'); });
+    if (p) p.classList.add('hover');
+  }, { passive: false });
+  function endDrag(e, cancel) {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.on) return;
+    d.ghost.remove();
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 80);
+    $$('.pile.hover').forEach(x => x.classList.remove('hover'));
+    if (cancel) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const p = under && under.closest('.pile');
+    if (p) tryPlay(d.id, +p.dataset.pile);
+  }
+  window.addEventListener('pointerup', e => endDrag(e, false));
+  window.addEventListener('pointercancel', e => endDrag(e, true));
+
+  /* ---------------- จบเกม ---------------- */
+  function awardHTML(aw) {
+    if (!aw) return '';
+    if (aw.guest) return `<div class="xpsum"><b>🙂 ผู้เยี่ยมชมไม่ได้รับ XP และเหรียญ</b><div class="mut" style="font-size:.9rem">เข้าสู่ระบบด้วยห้อง เลขที่ และรหัส 4 หลัก เพื่อสะสม XP</div></div>`;
+    return `<div class="xpsum"><div class="big">+${aw.xp} XP</div>
+      ${aw.parts.filter(p => p[1] > 0).map(p => `<div class="ln"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
+      ${(aw.notes || []).map(t => `<div class="ln"><span>${esc(t)}</span></div>`).join('')}
+      ${aw.levelUp ? `<div style="margin-top:6px;font-weight:700;color:#fde68a">⬆️ เลเวลอัป! ตอนนี้เลเวล ${aw.levelUp}</div>` : ''}
+      ${aw.badges.length ? `<div style="margin-top:6px">🎖️ ได้เหรียญใหม่</div><div class="newb">${aw.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  function showEnd(s) {
+    if (G.state !== s && G.state && G.state.gid !== s.gid) return;
+    const me = G.mySeat, M = curMatch();
+    const sg = v => (v > 0 ? '+' : '') + v;
+    const medal = r => ['🥇', '🥈', '🥉'][r - 1] || r;
+    const nm = i => esc(s.seats[i].name) + (s.seats[i].bot ? ' 🤖' : '');
+    // ตารางเกมนี้
+    const gameRows = s.order.map(i => {
+      const f = s.final[i], r = s.ranks[i];
+      const end = f.left ? `ค้างมือ ${f.left} ใบ ${sg(f.bonus)}` : `หมดมือ ${sg(f.bonus)}`;
+      return `<tr class="${i === me ? 'me' : ''}"><td>${medal(r)}</td><td>${nm(i)}</td>
+        <td>${f.piles} กอง ${sg(f.pile)}</td><td>${end}</td><td>${f.pen ? '-' + f.pen : '0'}</td><td><b>${f.total}</b></td></tr>`;
+    }).join('');
+    const gameTable = `<div class="scroll"><table class="lbt"><tr><th>#</th><th>ชื่อ</th><th>เก็บกอง</th><th>จบเกม</th><th>โทษ</th><th>รวม</th></tr>${gameRows}</table></div>`;
+    let title, body, isFinal = true, myRank;
+    if (M) {
+      const ms = matchStanding(M, s);
+      isFinal = M.k >= M.n - 1;
+      myRank = ms.ranks[me];
+      const head = ms.games.map((_, k) => `<th>เกม ${k + 1}</th>`).join('');
+      const rows = ms.order.map(i => `<tr class="${i === me ? 'me' : ''}"><td>${medal(ms.ranks[i])}</td><td>${nm(i)}</td>
+        ${ms.games.map(g => `<td>${g.final[i] ? g.final[i].total : 0}</td>`).join('')}<td><b>${ms.tot[i]}</b></td><td>${ms.piles[i]}</td></tr>`).join('');
+      const standTable = `<div class="scroll"><table class="lbt"><tr><th>#</th><th>ชื่อ</th>${head}<th>รวม</th><th>กอง</th></tr>${rows}</table></div>`;
+      const nextStarter = !isFinal ? esc(s.seats[(M.k + 1) % s.seats.length].name) : '';
+      title = isFinal ? (myRank === 1 ? '🏆 จบแมตช์ · คุณชนะ!' : `🏁 จบแมตช์ · คุณได้อันดับ ${myRank}`) : `🏁 จบเกมที่ ${M.k + 1} จาก ${M.n}`;
+      body = `<h3 style="margin:0 0 6px">ผลเกมนี้</h3>${gameTable}
+        <h3 style="margin:14px 0 6px">${isFinal ? 'สรุปแมตช์' : 'คะแนนสะสม'}</h3>${standTable}
+        ${!isFinal ? `<p class="mut" style="margin:6px 0 0">เกมถัดไป: <b>${nextStarter}</b> เป็นคนเริ่ม (แจกการ์ด)</p>` : ''}`;
+    } else {
+      myRank = s.ranks[me] || 0;
+      const tie = s.order.filter(i => s.ranks[i] === 1).length > 1;
+      title = `🏁 จบเกม · ${myRank === 1 ? (tie ? 'คุณได้อันดับ 1 ร่วม! 🏆' : 'คุณชนะ! 🏆') : 'คุณได้อันดับ ' + myRank}`;
+      body = gameTable;
+    }
+    if (isFinal && myRank === 1) { Snd.win(); confetti(); }
+    let acts;
+    const host = isHostMe();
+    G.endHost = host;
+    const exitLbl = G.mode === 'solo' ? 'หน้าหลัก' : 'ออกจากห้อง';
+    if (M && !isFinal) acts = `<button class="btn gh" id="eHome">${exitLbl}</button>` + (host ? `<button class="btn" id="eNext">▶ เกมถัดไป (${M.k + 2}/${M.n})</button>` : `<button class="btn sec" data-close>รอเจ้าของห้องเริ่มเกมถัดไป</button>`);
+    else if (G.mode === 'solo') acts = `<button class="btn gh" id="eHome">หน้าหลัก</button><button class="btn" id="eAgain">🔁 เล่นอีกครั้ง</button>`;
+    else if (host) acts = `<button class="btn gh" id="eHome">ออกจากห้อง</button><button class="btn" id="eAgain">🔁 เล่นอีกรอบ</button>`;
+    else acts = `<button class="btn gh" id="eHome">ออกจากห้อง</button><button class="btn sec" data-close>รอเจ้าของห้องเริ่มรอบใหม่</button>`;
+    const myKey = 'er_aw_' + (M ? M.id : s.gid);
+    openModal(`<h2>${title}</h2>${body}
+      <p class="mut" style="font-size:.85rem;margin:6px 0 0">แต้มเท่ากัน → เก็บกองได้มากกว่าชนะ ถ้ายังเท่ากันได้อันดับร่วม${M && !isFinal ? ' · XP ให้ตอนจบแมตช์' : ''}</p>
+      ${isFinal ? awardHTML(G.myAward && G.myAward.key === myKey ? G.myAward : null) : ''}
+      <div class="acts">${acts}</div>`);
+    $('#eHome').onclick = () => { if (G.mode === 'online') leaveRoom(); else { G.mode = null; resetGameLocal(); closeModal(); show('sHome'); } };
+    const ag = $('#eAgain');
+    if (ag) ag.onclick = () => { closeModal(); if (G.mode === 'solo') startSolo(); else playAgainOnline(); };
+    const nx = $('#eNext');
+    if (nx) nx.onclick = () => { nx.disabled = true; nextMatchGame(); };
+  }
+
+  /* ---------------- หน้าต่างอื่น ๆ ---------------- */
+  function showHow() {
+    openModal(`<h2>📖 วิธีเล่น</h2><div class="howto"><ol>
+      <li>ผู้เล่นคนแรก (เจ้าของห้อง) แจกการ์ดเริ่มจากตนเอง เวียนตามเข็มนาฬิกา คนละ 5 ใบ</li>
+      <li>หงายการ์ดกลางวง 8 ใบ ตาม 8 ทิศ (ชุดละ 1 ใบ) การ์ดที่เหลือเป็นกองจั่วตรงกลาง</li>
+      <li>การ์ดทุกใบมีแต้ม <b>-2 ถึง +3</b> (มุมขวาบนของการ์ด) สุ่มใหม่ทุกเกม</li>
+      <li>ผลัดกันเล่นตามเข็มนาฬิกา ถึงตาเรา เลือกการ์ด 1 ใบ วางบนกองที่เป็น <b>อัตราส่วนที่เท่ากัน</b></li>
+      <li>🗂️ <b>เก็บกอง</b> กองไหนครบ 4 ใบ คนที่ลงใบที่ 4 ได้เก็บกอง ได้แต้มรวมทั้ง 4 ใบ (อาจติดลบ!) แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
+      <li>ไม่มีใบไหนเท่ากับกองใดเลย → กด <b>"ไม่มีใบเท่ากัน – จั่ว"</b> จั่วจนเจอใบที่ลงได้ แล้วต้องลงใบนั้นทันที (ถ้ากองจั่วหมด = ผ่านตา)</li>
+      <li>❌ วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
+      <li>มีคนลงหมดมือ → เล่นต่อจนครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม</li>
+      <li>🧮 <b>แต้มรวม</b> = แต้มกองที่เก็บได้ + หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง − แต้มโทษ · แต้มเท่ากัน เก็บกองได้มากกว่าชนะ</li>
+      <li>🔀 อัตราส่วนทั้ง 8 ชุดและภาพบนการ์ด สุ่มใหม่ทุกเกม ต้องคิดทุกครั้ง จำไม่ได้</li>
+      <li>🏆 <b>โหมดแมตช์</b> (เลือกได้ทั้งเล่นเดี่ยวและในห้อง): เล่นเท่าจำนวนผู้เล่น ทุกคนได้เป็นคนเริ่มคนละครั้ง รวมแต้มทุกเกมหาผู้ชนะ</li>
+      <li>การ์ดภาพ: นับจำนวนสิ่งของซ้ายและขวา เช่น 🍎🍎 : 🍊🍊🍊 คือ 2 : 3</li></ol>
+      <p>💡 <b>เคล็ดลับ</b> ทำให้เป็นอย่างต่ำก่อน หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</p>
+      <p>⭐ <b>XP</b> (เฉพาะนักเรียนที่เข้าสู่ระบบ) ลงถูก +10 · ลงภายใน 3 วินาที +5 · ถูกติดกัน 3 ครั้งขึ้นไปได้โบนัส · อันดับ 1/2/3 ได้ +50/+30/+20<br>
+      แล้วคูณตามคู่แข่ง (เฉลี่ยทุกคน): บอทง่าย ×0.5 · ปานกลาง ×1 · ยาก ×1.5 · เพื่อนจริง ×2 · เล่นกับบอทล้วนมีเพดาน XP ต่อวันตามที่ครูตั้ง</p></div>
+      <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
+  }
+  function showBadges() {
+    if (!isStudent()) { openModal(`<h2>🎖️ เหรียญของฉัน</h2><p>ผู้เยี่ยมชมยังไม่มีเหรียญ เข้าสู่ระบบด้วยห้อง เลขที่ และรหัส 4 หลัก เพื่อสะสมเหรียญและ XP</p><div class="acts"><button class="btn" data-close>ปิด</button></div>`); return; }
+    openModal(`<h2>🎖️ เหรียญของฉัน (${BADGES.filter(b => P.badges[b.id]).length}/${BADGES.length})</h2>
+      <div class="bgrid">${BADGES.map(b => `<div class="b ${P.badges[b.id] ? '' : 'lock'}"><div class="ic">${b.ic}</div><div class="t">${b.name}</div><div class="d">${b.desc}</div></div>`).join('')}</div>
+      <div class="acts"><button class="btn" data-close>ปิด</button></div>`);
+  }
+  async function showBoard() {
+    openModal(`<h2>🏆 กระดานจัดอันดับ</h2><div id="lbList" class="mut">กำลังโหลด…</div>
+      <div class="acts"><button class="btn" data-close>ปิด</button></div>`);
+    if (!db || !uid) { $('#lbList').innerHTML = 'ต้องเชื่อมต่อ Firebase ก่อนจึงจะดูอันดับรวมได้'; return; }
+    try {
+      const snap = await db.ref('profiles').orderByChild('xp').limitToLast(50).get();
+      const rows = []; snap.forEach(c => { rows.push(Object.assign({ id: c.key }, c.val())); });
+      rows.reverse();
+      if (!rows.length) { $('#lbList').innerHTML = 'ยังไม่มีใครติดอันดับ — เล่นเกมแรกเลย!'; return; }
+      $('#lbList').innerHTML = `<table class="lbt"><tr><th>#</th><th>ชื่อ</th><th>Lv</th><th>XP</th><th>ชนะ</th><th>🎖️</th></tr>${rows.map((r, i) => `
+        <tr class="${isStudent() && r.id === LOGIN.sid ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${esc(r.name)}<div class="mut" style="font-size:.8rem">${esc(r.cls || '')}</div></td><td>${levelOf(r.xp || 0).lv}</td><td>${r.xp || 0}</td><td>${r.wins || 0}</td><td>${Object.keys(r.badges || {}).length}</td></tr>`).join('')}</table>`;
+    } catch (e) { $('#lbList').innerHTML = 'โหลดอันดับไม่ได้: ' + esc(e.message); }
+  }
+
+  /* ---------------- ปุ่มต่าง ๆ ---------------- */
+  $('#inName').value = guestName;
+  $('#inName').addEventListener('change', () => { const n = $('#inName').value.trim(); if (n) { guestName = n; try { localStorage.setItem('er_guest', n); } catch (e) { } } });
+  $('#bSolo').onclick = soloSetup;
+  $('#bCreate').onclick = createRoom;
+  $('#bJoin').onclick = joinPrompt;
+  $('#bBoard').onclick = showBoard;
+  $('#bBadges').onclick = showBadges;
+  $('#bHow').onclick = showHow;
+  $('#gHelp').onclick = showHow;
+  $('#gDraw').onclick = tryClaim;
+  $('#gSkip').onclick = trySkip;
+  $('#lbMode').onchange = () => { if (G.roomRef) G.roomRef.child('settings/match').set($('#lbMode').value === 'match'); };
+  $('#lbAddBot').onclick = addBot;
+  $('#lbStart').onclick = startOnline;
+  $('#lbLeave').onclick = leaveRoom;
+  $('#lbTimer').onchange = () => { if (G.roomRef) G.roomRef.child('settings/turnTime').set(+$('#lbTimer').value || 0); };
+  $('#gSound').textContent = Snd.on ? '🔊' : '🔇';
+  $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').textContent = Snd.on ? '🔊' : '🔇'; };
+  $('#gExit').onclick = () => {
+    const playing = G.state && G.state.phase === 'playing';
+    openModal(`<h2>ออกจากเกม?</h2><p>${playing ? (G.mode === 'online' ? 'ถ้าออกระหว่างเกม บอทจะเล่นแทนคุณ และคุณจะไม่ได้ XP จากเกมนี้ (กลับเข้าห้องเดิมด้วยรหัสเดิมได้)' : 'เกมนี้จะไม่ถูกบันทึก XP') : 'กลับไปหน้าหลัก'}</p>
+      <div class="acts"><button class="btn gh" data-close>เล่นต่อ</button><button class="btn red" id="xGo">ออก</button></div>`);
+    $('#xGo').onclick = () => { if (G.mode === 'online') leaveRoom(); else { G.mode = null; resetGameLocal(); closeModal(); show('sHome'); } };
+  };
+
+  renderProfile();
+  setNet(false, 'กำลังเชื่อมต่อ…');
+  initFirebase();
+})();

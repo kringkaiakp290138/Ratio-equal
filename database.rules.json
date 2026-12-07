@@ -1,0 +1,58 @@
+{
+  "rules": {
+    "config": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'"
+    },
+    "classes": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'"
+    },
+    "roster": {
+      ".read": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'"
+    },
+    "logins": {
+      ".read": false,
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      "$key": {
+        ".read": "auth != null"
+      }
+    },
+    "sessions": {
+      ".read": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && (!newData.exists() || root.child('logins').child(newData.child('key').val()).child('sid').val() == newData.child('sid').val())"
+      }
+    },
+    "rooms": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".indexOn": ["createdAt"],
+      "$code": {
+        ".write": "auth != null",
+        ".validate": "$code.matches(/^[0-9]{5}$/)"
+      }
+    },
+    "profiles": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".indexOn": ["xp"],
+      "$sid": {
+        ".write": "auth != null && root.child('sessions').child(auth.uid).child('sid').val() == $sid && root.child('logins').child(root.child('sessions').child(auth.uid).child('key').val()).exists()",
+        ".validate": "newData.child('xp').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 60"
+      }
+    },
+    "mistakes": {
+      ".read": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".indexOn": ["at"],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid",
+        ".validate": "newData.hasChildren(['uid', 'type', 'card', 'pile'])"
+      }
+    }
+  }
+}

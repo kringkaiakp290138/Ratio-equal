@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>หลังบ้านครู · เกมการ์ดอัตราส่วนที่เท่ากัน</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { padding: 16px; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    .head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .head h1 { flex: 1; margin: 0; font-size: 1.4rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tabs .btn.on { background: linear-gradient(180deg, #fbbf24, #f59e0b); color: #111827; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { padding: 14px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); }
+    .kpi b { display: block; font: 800 1.9rem 'Prompt'; color: #fde68a; }
+    .panel { max-width: none; }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+    th { color: #a5b4fc; font-family: 'Prompt'; font-weight: 600; }
+    .st { padding: 3px 10px; border-radius: 20px; font-size: .8rem; white-space: nowrap; }
+    .st.lobby { background: rgba(34, 211, 238, .2); color: #a5f3fc; }
+    .st.playing { background: rgba(34, 197, 94, .2); color: #86efac; }
+    .st.ended { background: rgba(148, 163, 184, .2); color: #cbd5e1; }
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .setbox { margin-bottom: 16px; }
+    .setbox h3 { margin: 0 0 8px; }
+    .setcards { display: flex; gap: 8px; flex-wrap: wrap; --cw: 70px; }
+    .login { max-width: 420px; margin: 8vh auto 0; }
+    .tbar { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+    .tbar .lb { width: 300px; flex: none; }
+    .tbar .bar { flex: 1; height: 16px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .tbar .bar i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); border-radius: 8px; }
+    .tbar .n { width: 90px; text-align: right; font-family: 'Prompt'; }
+    .pool { padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.08); font: 600 1.1rem 'Prompt'; }
+    @media (max-width: 700px) { .tbar .lb { width: 150px; font-size: .85rem; } }
+    .rsadd { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin: 10px 0 14px; }
+    .rsadd textarea { width: 100%; min-height: 110px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(15,23,42,.6); color: var(--txt); font: inherit; }
+    .pin { font: 800 1.15rem 'Prompt'; letter-spacing: 3px; color: #fde68a; }
+    .err { color: #fca5a5; margin-top: 8px; min-height: 1.2em; }
+    .scroll { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- เข้าสู่ระบบ -->
+    <div id="vLogin" class="panel login hide">
+      <h2>🔐 หลังบ้านครู</h2>
+      <label for="aEmail">อีเมล</label><input id="aEmail" type="email" autocomplete="username">
+      <label for="aPass">รหัสผ่าน</label><input id="aPass" type="password" autocomplete="current-password">
+      <button class="btn full" id="aLogin" style="margin-top:14px">เข้าสู่ระบบ</button>
+      <div class="err" id="aErr"></div>
+      <p class="mut" style="font-size:.9rem">หน้านักเรียน: <a href="index.html" style="color:#67e8f9">index.html</a></p>
+    </div>
+
+    <!-- แดชบอร์ด -->
+    <div id="vDash" class="hide">
+      <div class="head">
+        <h1>⚖️ หลังบ้านครู · เกมการ์ดอัตราส่วนที่เท่ากัน</h1>
+        <span class="mut" id="aWho"></span>
+        <button class="btn gh sm" id="aOut">ออกจากระบบ</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi">ห้องทั้งหมด<b id="kRooms">0</b></div>
+        <div class="kpi">กำลังเล่นอยู่<b id="kPlaying">0</b></div>
+        <div class="kpi">นักเรียนในกระดาน<b id="kPlayers">0</b></div>
+        <div class="kpi">ความถูกต้องเฉลี่ย<b id="kAcc">–</b></div>
+      </div>
+      <div class="tabs">
+        <button class="btn gh on" data-tab="tRooms">🏠 ห้องเล่น</button>
+        <button class="btn gh" data-tab="tRoster">👩‍🎓 รายชื่อนักเรียน</button>
+        <button class="btn gh" data-tab="tBoard">🏆 กระดานอันดับ</button>
+        <button class="btn gh" data-tab="tMiss">🧠 ความเข้าใจผิด</button>
+        <button class="btn gh" data-tab="tCards">🃏 คลังอัตราส่วน</button>
+        <button class="btn gh" data-tab="tSet">⚙️ ตั้งค่า</button>
+      </div>
+
+      <div id="tRooms" class="panel tab">
+        <div class="tools">
+          <button class="btn sec sm" id="rmOld">🧹 ลบห้องที่จบแล้ว / เก่ากว่า 6 ชั่วโมง</button>
+          <button class="btn red sm" id="rmAll">ลบทุกห้อง</button>
+        </div>
+        <div class="scroll"><table><thead><tr><th>รหัสห้อง</th><th>สถานะ</th><th>ผู้เล่น</th><th>สร้างเมื่อ</th><th></th></tr></thead><tbody id="roomRows"></tbody></table></div>
+      </div>
+
+      <div id="tRoster" class="panel tab hide">
+        <div class="tools">
+          <select id="rsCls" style="width:auto;min-width:180px"></select>
+          <button class="btn sec sm" id="rsAddCls">+ เพิ่มห้อง</button>
+          <button class="btn sec sm" id="rsPrint">🖨️ พิมพ์บัตรรหัส</button>
+          <button class="btn red sm" id="rsDelCls">ลบห้องนี้</button>
+        </div>
+        <div id="rsBody"></div>
+      </div>
+
+      <div id="tSet" class="panel tab hide">
+        <h3 style="margin-top:0">เพดาน XP จากการเล่นกับบอทล้วน (ต่อนักเรียน ต่อวัน)</h3>
+        <p class="mut">ใช้เมื่อนักเรียนเล่นโดยไม่มีเพื่อนจริงในเกม (เล่นเดี่ยว หรือห้องที่มีแต่บอท) ใส่ 0 = ไม่ได้ XP จากการเล่นกับบอทเลย</p>
+        <div class="row" style="max-width:420px"><input id="setCap" type="number" min="0" step="50"><button class="btn sm" id="setSave" style="flex:none">บันทึก</button></div>
+      </div>
+
+      <div id="tBoard" class="panel tab hide">
+        <div class="tools">
+          <select id="bdCls" style="width:auto;min-width:160px"><option value="">ทุกห้อง</option></select>
+          <button class="btn red sm" id="bdReset">รีเซ็ตคะแนนทุกคน</button>
+        </div>
+        <div class="scroll"><table><thead><tr><th>#</th><th>ชื่อ</th><th>ห้อง</th><th>เลเวล</th><th>XP</th><th>เล่น</th><th>ชนะ</th><th>ลงถูก</th><th>วางผิด</th><th>ความถูกต้อง</th><th>เหรียญ</th><th></th></tr></thead><tbody id="bdRows"></tbody></table></div>
+      </div>
+
+      <div id="tMiss" class="panel tab hide">
+        <div class="tools">
+          <select id="msRange" style="width:auto">
+            <option value="1">วันนี้</option>
+            <option value="7" selected>7 วันล่าสุด</option>
+            <option value="30">30 วันล่าสุด</option>
+            <option value="0">ทั้งหมด</option>
+          </select>
+          <button class="btn red sm" id="msClear">ล้างข้อมูลความเข้าใจผิด</button>
+        </div>
+        <p class="mut" style="margin-top:0">บันทึกทุกครั้งที่นักเรียนวางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ (ทั้งเล่นเดี่ยวและออนไลน์) ระบบจัดประเภทให้อัตโนมัติ</p>
+        <h3>ภาพรวมตามประเภท</h3>
+        <div id="msTypes"></div>
+        <h3>คู่ที่นักเรียนสับสนบ่อย</h3>
+        <div class="scroll"><table><thead><tr><th>การ์ดที่วาง (อย่างต่ำ)</th><th>กองที่วาง (อย่างต่ำ)</th><th>ประเภท</th><th>จำนวนครั้ง</th></tr></thead><tbody id="msPairs"></tbody></table></div>
+        <h3>รายนักเรียน</h3>
+        <div class="scroll"><table><thead><tr><th>ชื่อ</th><th>ห้อง</th><th>ผิดรวม</th><th>สลับลำดับ</th><th>บวก/ลบแทนคูณ</th><th>คูณพจน์เดียว</th><th>มองไม่ออกว่าเท่ากัน</th><th>อื่น ๆ</th><th>มีการ์ดภาพ</th></tr></thead><tbody id="msStudents"></tbody></table></div>
+      </div>
+
+      <div id="tCards" class="panel tab hide">
+        <p class="mut" style="margin-top:0">แต่ละเกมสุ่มอัตราส่วนอย่างต่ำ 8 แบบ จากคลัง 16 แบบด้านล่าง (ต่างชุดกันไม่เท่ากันเลย) ชุดละ 10 ใบ = ตัวเลข 8 ใบ + ภาพสิ่งของ 2 ใบ (สุ่มคู่ภาพทุกเกม) · แต้มบนการ์ด (ชุดละ -2, -1, 0, 0, 1, 1, 2, 2, 3, 3) สุ่มใหม่ทุกเกม</p>
+        <h3>คลังอัตราส่วน 16 แบบ</h3>
+        <div id="poolList" class="setcards" style="margin-bottom:14px"></div>
+        <div class="tools"><button class="btn sec sm" id="cdRand">🔀 สุ่มตัวอย่างสำรับ 1 เกม</button></div>
+        <div id="cardSets"></div>
+      </div>
+    </div>
+  </div>
+  <div id="toasts"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

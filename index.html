@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>เกมการ์ดอัตราส่วนที่เท่ากัน</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ===== หน้าหลัก ===== -->
+  <section id="sHome" class="screen on">
+    <div class="hero">
+      <div class="logo">⚖️</div>
+      <h1>เกมการ์ดอัตราส่วนที่เท่ากัน</h1>
+      <p class="sub">คณิตศาสตร์ ม.1 · จับคู่ให้ถูก ลงการ์ดหมดมือก่อนชนะ!</p>
+    </div>
+    <div class="panel">
+      <div id="loginBox" class="loginbox hide"></div>
+      <div id="guestBox">
+        <label for="inName">หรือเล่นแบบผู้เยี่ยมชม (ไม่ได้ XP) — พิมพ์ชื่อ</label>
+        <input id="inName" maxlength="24" placeholder="พิมพ์ชื่อ เช่น ต้น ม.1">
+      </div>
+      <div id="profileCard" class="profile"></div>
+      <div class="grid2">
+        <button class="btn" id="bSolo">🤖 เล่นเดี่ยวกับบอท</button>
+        <button class="btn cy" id="bCreate">👥 สร้างห้อง</button>
+        <button class="btn cy" id="bJoin">🔑 เข้าห้องด้วยรหัส</button>
+        <button class="btn sec" id="bBoard">🏆 กระดานอันดับ</button>
+        <button class="btn sec" id="bBadges">🎖️ เหรียญของฉัน</button>
+        <button class="btn sec" id="bHow">📖 วิธีเล่น</button>
+      </div>
+      <div id="netStatus" class="net"><span class="dot"></span><span>กำลังเชื่อมต่อ…</span></div>
+    </div>
+  </section>
+
+  <!-- ===== ห้องรอ ===== -->
+  <section id="sLobby" class="screen">
+    <div class="panel">
+      <div class="codebox">รหัสห้อง (บอกเพื่อนให้เข้าห้องนี้)<b id="lbCode">-----</b></div>
+      <div id="lbSeats" class="seats"></div>
+      <div id="lbHost" class="hostctl">
+        <div>
+          <label for="lbMode">🏆 รูปแบบการเล่น</label>
+          <select id="lbMode">
+            <option value="single">เกมเดียว</option>
+            <option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option>
+          </select>
+        </div>
+        <div>
+          <label for="lbTimer">⏱️ จับเวลาต่อตา (หมดเวลา จั่วโทษ 1 ใบ)</label>
+          <select id="lbTimer"></select>
+        </div>
+        <div>
+          <label for="lbBotLv">🤖 เพิ่มบอท</label>
+          <div class="row">
+            <select id="lbBotLv">
+              <option value="easy">ระดับง่าย</option>
+              <option value="medium">ระดับปานกลาง</option>
+              <option value="hard">ระดับยาก</option>
+            </select>
+            <button class="btn sec" id="lbAddBot" style="flex:none">+ เพิ่มบอท</button>
+          </div>
+        </div>
+        <button class="btn full" id="lbStart">▶ เริ่มเกม (แจกการ์ด)</button>
+      </div>
+      <p id="lbWait" class="mut" style="text-align:center">รอเจ้าของห้องเริ่มเกม…</p>
+      <button class="btn gh full" id="lbLeave">ออกจากห้อง</button>
+    </div>
+  </section>
+
+  <!-- ===== โต๊ะเกม ===== -->
+  <section id="sGame" class="screen">
+    <div class="topbar">
+      <button class="btn gh sm" id="gExit" title="ออก">✕</button>
+      <div id="gInfo" class="ginfo"></div>
+      <div id="gStreak" class="streak"></div>
+      <button class="btn gh sm" id="gSound" title="เสียง">🔊</button>
+      <button class="btn gh sm" id="gHelp" title="วิธีเล่น">?</button>
+    </div>
+    <div class="timer"><i id="gTimer"></i></div>
+    <div id="gOpps" class="opps"></div>
+    <div class="boardwrap" id="gWrap"><div class="board" id="gBoard"></div></div>
+    <div class="statusrow"><div id="gStatus" class="status"></div><button class="btn cy sm hide" id="gDraw">🂠 ไม่มีใบเท่ากัน – จั่ว</button><button class="btn red sm hide" id="gSkip">⏭ ข้ามตา</button></div>
+    <div id="gHand" class="hand"></div>
+  </section>
+
+  <div id="modal" class="modal"><div class="mbox" id="mbox"></div></div>
+  <div id="toasts"></div>
+
+  <!-- Firebase (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

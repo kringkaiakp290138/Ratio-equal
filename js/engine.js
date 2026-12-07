@@ -1,0 +1,282 @@
+/* =========================================================
+   กลไกเกม (ใช้ร่วมกันทั้งโหมดเดี่ยวและออนไลน์) — กติกา "เก็บกอง"
+   - แจกคนละ 5 ใบ, หงายกลางวง 8 ทิศ ชุดละ 1 ใบ
+   - การ์ดมีแต้ม -2 ถึง 3 (ชุดละ -2,-1,0,0,1,1,2,2,3,3) สุ่มใหม่ทุกเกม
+   - กองครบ 4 ใบ → คนลงใบที่ 4 เก็บกอง ได้แต้มรวม 4 ใบ แล้วเปิดใบใหม่จากกองจั่ว
+   - ไม่มีใบเท่ากัน → กด "จั่ว" เอง จั่วจนเจอแล้วต้องลงใบนั้นทันที
+     (กดทั้งที่มีใบลงได้ = ผิด: จั่วโทษ 1 ใบ เสียตา)
+   - มีคนลงหมดมือ → เล่นต่อให้ครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม
+   - จบเกม: หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง
+   - แต้มเท่ากัน → เก็บกองได้มากกว่าชนะ → ยังเท่าอีก = อันดับร่วม
+   - วางผิด / กดจั่วทั้งที่มีใบลงได้ / หมดเวลา / ถูกข้ามตา → หัก 1 แต้ม
+   - อัตราส่วน 8 ชุดและคู่ภาพ สุ่มใหม่ทุกเกม · คนเริ่ม (start) หมุนได้ในโหมดแมตช์
+   ========================================================= */
+(function (g) {
+  'use strict';
+  const C = g.RatioCards;
+  const HAND = 5;
+  const PILES = 8;
+  const COLLECT = 4;
+  const OUT_BONUS = 3;
+  const PTS_SET = [-2, -1, 0, 0, 1, 1, 2, 2, 3, 3];
+  const FAST_MS = 3000;
+  const DIRS = ['เหนือ', 'อีสาน', 'ตะวันออก', 'อาคเนย์', 'ใต้', 'หรดี', 'ตะวันตก', 'พายัพ'];
+
+  const rnd = n => Math.floor(Math.random() * n);
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function arr(x) {
+    if (x === null || x === undefined) return [];
+    if (Array.isArray(x)) return x.filter(v => v !== null && v !== undefined);
+    return Object.keys(x).sort((p, q) => p - q).map(k => x[k]).filter(v => v !== null && v !== undefined);
+  }
+  const PENALTY = 1;
+  // สำรับของเกมนี้ (สร้างจากอัตราส่วนที่สุ่มไว้ใน state) — เก็บแคชตาม gid
+  const deckCache = {};
+  function deck(s) {
+    if (!s || !s.bases || !s.bases.length) return C;
+    if (!deckCache[s.gid]) deckCache[s.gid] = C.makeDeck(s.bases, s.pics && s.pics.length ? s.pics : null);
+    return deckCache[s.gid];
+  }
+  const ZERO = () => ({ correct: 0, wrong: 0, streak: 0, best: 0, pic: 0, fast: 0, timeouts: 0, collects: 0 });
+
+  function normalize(s) {
+    if (!s) return s;
+    s.seats = arr(s.seats).map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' }));
+    const n = s.seats.length;
+    s.hands = Array.from({ length: n }, (_, i) => arr(s.hands && s.hands[i]));
+    s.piles = Array.from({ length: PILES }, (_, i) => arr(s.piles && s.piles[i]));
+    s.draw = arr(s.draw);
+    const p = s.pts || {};
+    s.pts = Array.from({ length: C.TOTAL }, (_, i) => +(p[i] || 0));
+    s.bases = arr(s.bases).map(b => arr(b));
+    s.pics = arr(s.pics).map(b => arr(b).map(Number));
+    s.start = s.start || 0;
+    s.out = arr(s.out);
+    s.stats = Array.from({ length: n }, (_, i) => Object.assign(ZERO(), (s.stats && s.stats[i]) || {}));
+    s.score = Array.from({ length: n }, (_, i) => Object.assign({ pts: 0, piles: 0, pen: 0 }, (s.score && s.score[i]) || {}));
+    s.final = s.final ? Array.from({ length: n }, (_, i) => s.final[i] || {}) : null;
+    s.ranks = arr(s.ranks);
+    s.order = arr(s.order);
+    s.turnTime = s.turnTime || 0;
+    s.seq = s.seq || 0;
+    s.passStreak = s.passStreak || 0;
+    s.endRound = !!s.endRound;
+    s.mustPlay = (s.mustPlay === undefined || s.mustPlay === null) ? -1 : s.mustPlay;
+    s.last = s.last || { seq: 0, type: 'start' };
+    return s;
+  }
+
+  function newGame(seats, opts) {
+    opts = opts || {};
+    const now = opts.now || Date.now();
+    const pts = [];
+    for (let set = 0; set < 8; set++) { const p = shuffle(PTS_SET.slice()); for (let i = 0; i < 10; i++) pts[set * 10 + i] = p[i]; }
+    const setup = opts.bases ? { bases: opts.bases, pics: opts.pics || [] } : C.randomSetup();
+    const n = seats.length;
+    const start = ((opts.start || 0) % n + n) % n;
+    const piles = shuffle([0, 1, 2, 3, 4, 5, 6, 7]).map(set => [set * 10 + rnd(10)]);
+    const used = new Set(piles.map(p => p[0]));
+    const pile = shuffle([...Array(C.TOTAL).keys()].filter(i => !used.has(i)));
+    const hands = seats.map(() => []);
+    // แจกเริ่มจากคนเริ่ม (ผู้แจก) เวียนตามเข็มนาฬิกา
+    for (let r = 0; r < HAND; r++) for (let k = 0; k < n; k++) hands[(start + k) % n].push(pile.pop());
+    return {
+      gid: Math.random().toString(36).slice(2, 9) + now.toString(36),
+      phase: 'playing',
+      seats: seats.map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' })),
+      hands, piles, draw: pile, pts, bases: setup.bases, pics: setup.pics,
+      start, turn: start, turnSeq: 1, turnStart: now, turnTime: opts.turnTime || 0,
+      out: [], endRound: false, passStreak: 0, mustPlay: -1,
+      stats: seats.map(ZERO), score: seats.map(() => ({ pts: 0, piles: 0, pen: 0 })),
+      final: null, ranks: [], order: [],
+      seq: 0, last: { seq: 0, type: 'start' }, startedAt: now
+    };
+  }
+
+  const topOf = (s, i) => { const p = s.piles[i]; return p.length ? p[p.length - 1] : -1; };
+  const pileSum = (s, i) => s.piles[i].reduce((a, c) => a + s.pts[c], 0);
+  function matchPile(s, card) { const D = deck(s); return s.piles.findIndex(p => p.length && D.same(card, p[p.length - 1])); }
+  function moves(s, seat) {
+    const D = deck(s);
+    const cards = s.mustPlay >= 0 ? [s.mustPlay] : s.hands[seat];
+    const m = [];
+    cards.forEach(c => s.piles.forEach((p, i) => { if (p.length && D.same(c, p[p.length - 1])) m.push({ card: c, pile: i }); }));
+    return m;
+  }
+
+  // สรุปแต้มและจัดอันดับ
+  function endGame(s, now) {
+    s.phase = 'ended'; s.endedAt = now; s.mustPlay = -1; s.turnSeq++;
+    s.final = s.seats.map((_, i) => {
+      const hand = s.hands[i];
+      const handPts = hand.reduce((a, c) => a + s.pts[c], 0);
+      const bonus = hand.length ? -handPts : OUT_BONUS;
+      const pen = s.score[i].pen || 0;
+      return { pile: s.score[i].pts, piles: s.score[i].piles, left: hand.length, handPts, bonus, pen, total: s.score[i].pts + bonus - pen * PENALTY };
+    });
+    const F = s.final;
+    const better = (a, b) => F[a].total > F[b].total || (F[a].total === F[b].total && F[a].piles > F[b].piles);
+    s.ranks = s.seats.map((_, i) => 1 + s.seats.filter((__, j) => better(j, i)).length);
+    s.order = s.seats.map((_, i) => i).sort((a, b) => s.ranks[a] - s.ranks[b] || a - b);
+  }
+
+  // ส่งตาให้คนถัดไปตามเข็มนาฬิกา
+  function advance(s, now) {
+    s.mustPlay = -1;
+    const n = s.seats.length;
+    const activeCount = n - s.out.length;
+    if (activeCount <= 0) return endGame(s, now);
+    if (s.passStreak >= activeCount) return endGame(s, now); // ทุกคนลงไม่ได้แล้ว
+    let t = s.turn, wrapped = false;
+    do { t = (t + 1) % n; if (t === s.start) wrapped = true; } while (s.out.includes(t));  // ครบรอบ = วนกลับมาถึงคนเริ่ม
+    if (s.endRound && wrapped) return endGame(s, now);       // ครบรอบแล้ว
+    s.turn = t; s.turnSeq++; s.turnStart = now;
+  }
+
+  function penalty(s, seat) {
+    s.score[seat].pen = (s.score[seat].pen || 0) + 1;   // หัก 1 แต้ม
+    const drew = s.draw.length ? s.draw.pop() : -1;
+    if (drew >= 0) s.hands[seat].push(drew);
+    return drew;
+  }
+
+  // ลงการ์ด
+  function play(s, seat, card, pile, now) {
+    if (s.phase !== 'playing') return { error: 'เกมจบแล้ว' };
+    if (s.turn !== seat) return { error: 'ยังไม่ถึงตาของคุณ' };
+    const hand = s.hands[seat];
+    const hi = hand.indexOf(card);
+    if (hi < 0) return { error: 'ไม่มีการ์ดใบนี้ในมือ' };
+    if (s.mustPlay >= 0 && card !== s.mustPlay) return { error: 'ต้องลงใบที่จั่วได้ก่อน' };
+    if (!(pile >= 0 && pile < PILES)) return { error: 'ไม่พบกองการ์ดนี้' };
+    if (!s.piles[pile].length) return { error: 'ทิศนี้ว่างแล้ว' };
+    const D = deck(s);
+    const top = topOf(s, pile);
+    const ok = D.same(card, top);
+    const st = s.stats[seat];
+    s.seq++;
+    let res;
+    if (ok) {
+      hand.splice(hi, 1);
+      s.piles[pile].push(card);
+      const fast = (now - s.turnStart) <= FAST_MS;
+      st.correct++; st.streak++; st.best = Math.max(st.best, st.streak);
+      if (D.byId(card).pic) st.pic++;
+      if (fast) st.fast++;
+      let collect = null;
+      if (s.piles[pile].length >= COLLECT) {
+        const got = s.piles[pile].slice();
+        const sum = got.reduce((a, c) => a + s.pts[c], 0);
+        s.score[seat].pts += sum; s.score[seat].piles++; st.collects++;
+        s.piles[pile] = s.draw.length ? [s.draw.pop()] : [];
+        collect = { sum, cards: got, refill: s.piles[pile].length ? s.piles[pile][0] : -1 };
+      }
+      const out = hand.length === 0;
+      if (out) { s.out.push(seat); s.endRound = true; }
+      s.passStreak = 0;
+      s.last = { seq: s.seq, type: 'play', seat, card, pile, top, out, fast, streak: st.streak, csum: collect ? collect.sum : 0, collected: !!collect };
+      res = { ok: true, top, fast, out, streak: st.streak, collect };
+    } else {
+      st.wrong++; st.streak = 0;
+      const drew = penalty(s, seat);
+      s.last = { seq: s.seq, type: 'wrong', seat, card, pile, top, drew };
+      res = { ok: false, top, drew, lines: D.explain(card, top), mistake: D.classifyIds(card, top) };
+    }
+    advance(s, now);
+    return { state: s, res };
+  }
+
+  // กด "ไม่มีใบเท่ากัน – จั่ว"
+  function claimNone(s, seat, now) {
+    if (s.phase !== 'playing') return { error: 'เกมจบแล้ว' };
+    if (s.turn !== seat) return { error: 'ยังไม่ถึงตาของคุณ' };
+    if (s.mustPlay >= 0) return { error: 'จั่วได้ใบที่ลงได้แล้ว ลงใบนั้นเลย' };
+    const st = s.stats[seat], hand = s.hands[seat];
+    const m = moves(s, seat);
+    s.seq++;
+    if (m.length) {
+      // มีใบลงได้แต่กดจั่ว = ผิด
+      st.wrong++; st.streak = 0;
+      const ex = m[0], top = topOf(s, ex.pile);
+      const drew = penalty(s, seat);
+      s.last = { seq: s.seq, type: 'badclaim', seat, drew };
+      advance(s, now);
+      return { state: s, res: { ok: false, claim: true, card: ex.card, pile: ex.pile, top, drew, lines: deck(s).explainSame(ex.card, top), mistake: 'missed' } };
+    }
+    const drawn = [];
+    let found = -1;
+    while (s.draw.length) {
+      const c = s.draw.pop(); hand.push(c); drawn.push(c);
+      if (matchPile(s, c) >= 0) { found = c; break; }
+    }
+    if (found >= 0) {
+      s.mustPlay = found; s.turnStart = now; s.turnSeq++; s.passStreak = 0;
+      s.last = { seq: s.seq, type: 'drawfound', seat, n: drawn.length };
+      return { state: s, res: { ok: true, found, drawn } };
+    }
+    s.passStreak++;
+    s.last = { seq: s.seq, type: 'pass', seat, n: drawn.length };
+    advance(s, now);
+    return { state: s, res: { ok: true, pass: true, drawn } };
+  }
+
+  // หมดเวลา: จั่วโทษ 1 ใบ เสียตา
+  function timeout(s, seq, now) {
+    if (s.phase !== 'playing' || s.turnSeq !== seq || !s.turnTime) return null;
+    if (now < s.turnStart + s.turnTime * 1000) return null;
+    return passTurn(s, 'timeout', now);
+  }
+  // เจ้าของห้องกดข้ามตาคนที่นั่งเฉย (ผลเหมือนหมดเวลา)
+  function skip(s, seq, now) {
+    if (s.phase !== 'playing' || s.turnSeq !== seq) return null;
+    return passTurn(s, 'skip', now);
+  }
+  function passTurn(s, type, now) {
+    const seat = s.turn, st = s.stats[seat];
+    st.timeouts++; st.streak = 0;
+    const drew = penalty(s, seat);
+    s.passStreak++;
+    s.seq++;
+    s.last = { seq: s.seq, type, seat, drew };
+    advance(s, now);
+    return s;
+  }
+
+  /* บอท 3 ระดับ
+     ง่าย: สุ่มใบที่ลงได้ · ปานกลาง: เลือกเก็บกองที่ได้แต้มบวก
+     ยาก: คิดแต้ม + ไม่ลงใบที่ 3 ให้คนถัดไปเก็บกองแต้มดี */
+  const BOT_ACC = { easy: 0.6, medium: 0.8, hard: 0.95 };
+  function botMove(s, seat, level) {
+    const m = moves(s, seat), D = deck(s);
+    if (!m.length) return { claim: true };
+    if (Math.random() > (BOT_ACC[level] || 0.6)) {
+      const cards = s.mustPlay >= 0 ? [s.mustPlay] : s.hands[seat];
+      const c = cards[rnd(cards.length)];
+      const wrong = s.piles.map((p, i) => i).filter(i => s.piles[i].length && !D.same(c, topOf(s, i)));
+      if (wrong.length) return { card: c, pile: wrong[rnd(wrong.length)] };
+    }
+    if (level === 'easy') return m[rnd(m.length)];
+    let best = null, bv = -Infinity;
+    m.forEach(x => {
+      const len = s.piles[x.pile].length + 1;
+      const sum = pileSum(s, x.pile) + s.pts[x.card];
+      let v;
+      if (len >= COLLECT) v = sum;
+      else if (level === 'hard') v = (len === COLLECT - 1 ? -Math.max(0, sum + 1) * 0.7 : 0) - s.pts[x.card] * 0.3;
+      else v = 0;
+      v += Math.random() * 0.2;
+      if (v > bv) { bv = v; best = x; }
+    });
+    return best;
+  }
+  function botDelay(level) {
+    if (level === 'hard') return 900 + rnd(900);
+    if (level === 'medium') return 1500 + rnd(1200);
+    return 2200 + rnd(1800);
+  }
+
+  g.RatioEngine = {
+    HAND, PILES, COLLECT, OUT_BONUS, PENALTY, DIRS, FAST_MS,
+    deck, normalize, newGame, play, claimNone, timeout, skip, botMove, botDelay, moves, pileSum, topOf, shuffle
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
