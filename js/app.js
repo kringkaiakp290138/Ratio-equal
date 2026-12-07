@@ -45,7 +45,7 @@
       uid = u.uid;
       setNet(true, 'ออนไลน์แล้ว — เล่นกับเพื่อนต่างเครื่องได้');
       db.ref('config').on('value', c => { const v = c.val() || {}; CFG.soloCap = (typeof v.soloCap === 'number') ? v.soloCap : 300; });
-      handleAccount(u);
+      handleAccount(u).then(checkPendingRoom);
     });
   }
 
@@ -144,6 +144,7 @@
       renderProfile();
       lgTab = 'login';
       toast(`สมัครสำเร็จ ยินดีต้อนรับ ${esc(player)} 🎉`, 'ok');
+      setTimeout(checkPendingRoom, 300);
     } catch (e) { toast(esc(authMsg(e)), 'bad'); }
     finally { registering = false; }
   }
@@ -500,7 +501,59 @@
     G.connRef.on('value', s => { if (s.val() === true) { onRef.onDisconnect().set(false); onRef.set(true); } });
     G.roomRef.on('value', onRoom);
     $('#lbCode').textContent = code;
+    renderShare(code);
     show('sLobby');
+  }
+
+  /* ---------- QR + แชร์ลิงก์ชวนเพื่อนเข้าห้อง ---------- */
+  const roomLink = code => location.origin + location.pathname + '?room=' + code;
+  function renderShare(code) {
+    const box = $('#lbQR');
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(roomLink(code));
+      qr.make();
+      box.innerHTML = qr.createSvgTag(4, 2);
+    } catch (e) { box.innerHTML = '<div class="mut" style="padding:20px;text-align:center">สร้าง QR ไม่ได้</div>'; }
+  }
+  function copyLink() {
+    const url = roomLink(G.code);
+    const done = () => toast('📋 คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย', 'ok');
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, () => prompt('คัดลอกลิงก์นี้', url));
+    else prompt('คัดลอกลิงก์นี้', url);
+  }
+  async function shareLink() {
+    const url = roomLink(G.code);
+    if (navigator.share) {
+      try { await navigator.share({ title: 'เกมการ์ดอัตราส่วนที่เท่ากัน', text: `มาเล่นด้วยกัน! เข้าห้อง ${G.code} ได้ที่ลิงก์นี้`, url }); }
+      catch (e) { if (e && e.name !== 'AbortError') copyLink(); }
+    } else copyLink();
+  }
+  // เปิดเกมจากลิงก์/QR ที่เพื่อนส่งมา (?room=รหัสห้อง)
+  (function () {
+    const q = new URLSearchParams(location.search).get('room');
+    if (q && /^\d{5}$/.test(q)) { G.pendingRoom = q; try { history.replaceState(null, '', location.pathname); } catch (e) { } }
+  })();
+  function checkPendingRoom() {
+    const code = G.pendingRoom;
+    if (!code || !db || !uid || G.mode) return;
+    if (isStudent()) { G.pendingRoom = null; closeModal(); joinRoom(code); return; }
+    if (G.pendingAsked) return;
+    G.pendingAsked = true;
+    openModal(`<h2>🎮 เพื่อนชวนเข้าห้อง ${esc(code)}</h2>
+      <label for="pjName">เล่นแบบผู้เยี่ยมชม (ไม่ได้ XP) — พิมพ์ชื่อ</label>
+      <input id="pjName" maxlength="24" placeholder="พิมพ์ชื่อ เช่น ต้น ม.1" value="${esc(guestName)}">
+      <div class="acts"><button class="btn" id="pjGuest">เข้าห้องเลย</button></div>
+      <div class="acts"><button class="btn gh" id="pjLogin">เข้าสู่ระบบ / สมัครก่อน (ได้ XP)</button></div>`);
+    const go = () => {
+      const n = $('#pjName').value.trim();
+      if (!n) return toast('พิมพ์ชื่อก่อน', 'bad');
+      guestName = n; $('#inName').value = n; try { localStorage.setItem('er_guest', n); } catch (e) { }
+      G.pendingRoom = null; closeModal(); joinRoom(code);
+    };
+    $('#pjGuest').onclick = go;
+    $('#pjName').onkeydown = e => { if (e.key === 'Enter') go(); };
+    $('#pjLogin').onclick = () => { closeModal(); toast(`เข้าสู่ระบบหรือสมัครเสร็จแล้ว ระบบจะพาเข้าห้อง ${esc(code)} ให้อัตโนมัติ`); };
   }
   function detachRoom() {
     if (G.roomRef) { G.roomRef.off(); if (uid) G.roomRef.child(`members/${uid}/online`).onDisconnect().cancel(); }
@@ -1059,6 +1112,8 @@
   $('#lbAddBot').onclick = addBot;
   $('#lbStart').onclick = startOnline;
   $('#lbLeave').onclick = leaveRoom;
+  $('#lbShare').onclick = shareLink;
+  $('#lbCopy').onclick = copyLink;
   $('#lbTimer').onchange = () => { if (G.roomRef) G.roomRef.child('settings/turnTime').set(+$('#lbTimer').value || 0); };
   $('#gSound').textContent = Snd.on ? '🔊' : '🔇';
   $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').textContent = Snd.on ? '🔊' : '🔇'; };
