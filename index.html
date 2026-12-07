@@ -38,6 +38,22 @@
       </div>
       <div id="netStatus" class="net"><span class="dot"></span><span>กำลังเชื่อมต่อ…</span></div>
     </div>
+
+    <!-- ผู้พัฒนาเกม -->
+    <footer class="credit">
+      <div class="credit-card">
+        <div class="credit-seal" aria-hidden="true"><span>a</span><i>:</i><span>b</span></div>
+        <div class="credit-body">
+          <div class="credit-label">ออกแบบและพัฒนาเกมโดย</div>
+          <div class="credit-name">ครูไกร เกรียงไกร</div>
+          <a class="credit-fb" href="https://www.facebook.com/profile.php?id=61590181895407" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 0 1 7.75 6h-4.3a13 13 0 0 0-1.2-5.6A8 8 0 0 1 12 4Zm-2.25.4A13 13 0 0 0 8.55 10h-4.3A8 8 0 0 1 9.75 4.4ZM4 12c0-.34.02-.67.06-1h4.37a14 14 0 0 0 0 2H4.06A8 8 0 0 1 4 12Zm.25 2h4.3a13 13 0 0 0 1.2 5.6A8 8 0 0 1 4.25 14Zm7.75 6c-.9-1.2-1.6-3.3-1.73-6h3.46c-.13 2.7-.83 4.8-1.73 6Zm-1.73-8a12 12 0 0 1 0-2h3.46a12 12 0 0 1 0 2h-3.46Zm0-3c.13-2.7.83-4.8 1.73-6 .9 1.2 1.6 3.3 1.73 6h-3.46Zm3.98 10.6a13 13 0 0 0 1.2-5.6h4.3a8 8 0 0 1-5.5 5.6Zm1.32-6.6a14 14 0 0 0 0-2h4.37a8 8 0 0 1 0 2h-4.37Z"/></svg>
+            Facebook page
+          </a>
+        </div>
+      </div>
+      <div class="credit-copy">© <span id="crYear">2569</span> ครูไกร เกรียงไกร · สงวนลิขสิทธิ์ ห้ามคัดลอกหรือดัดแปลงเพื่อการค้าโดยไม่ได้รับอนุญาต</div>
+    </footer>
   </section>
 
   <!-- ===== ห้องรอ ===== -->
@@ -102,6 +118,7 @@
   <script src="js/cards.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
+  <script>document.getElementById('crYear').textContent = new Date().getFullYear() + 543;</script>
 <script>
   // ติดตั้งเป็นแอปได้ (แยกจากเกมอื่นบนเว็บเดียวกัน)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
