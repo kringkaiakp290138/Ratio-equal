@@ -64,12 +64,12 @@
       <div class="kpis">
         <div class="kpi">ห้องทั้งหมด<b id="kRooms">0</b></div>
         <div class="kpi">กำลังเล่นอยู่<b id="kPlaying">0</b></div>
-        <div class="kpi">นักเรียนในกระดาน<b id="kPlayers">0</b></div>
+        <div class="kpi">ผู้เล่นที่สมัคร<b id="kPlayers">0</b></div>
         <div class="kpi">ความถูกต้องเฉลี่ย<b id="kAcc">–</b></div>
       </div>
       <div class="tabs">
         <button class="btn gh on" data-tab="tRooms">🏠 ห้องเล่น</button>
-        <button class="btn gh" data-tab="tRoster">👩‍🎓 รายชื่อนักเรียน</button>
+        <button class="btn gh" data-tab="tRoster">👩‍🎓 ผู้เล่นและห้องเรียน</button>
         <button class="btn gh" data-tab="tBoard">🏆 กระดานอันดับ</button>
         <button class="btn gh" data-tab="tMiss">🧠 ความเข้าใจผิด</button>
         <button class="btn gh" data-tab="tCards">🃏 คลังอัตราส่วน</button>
@@ -85,13 +85,18 @@
       </div>
 
       <div id="tRoster" class="panel tab hide">
+        <h3 style="margin-top:0">ห้องเรียน (ให้นักเรียนเลือกตอนสมัคร)</h3>
+        <div class="tools"><button class="btn sec sm" id="rsAddCls">+ เพิ่มห้อง</button></div>
+        <div id="rsClasses" class="setcards" style="margin-bottom:14px"></div>
+        <h3>ผู้เล่นที่สมัครแล้ว</h3>
         <div class="tools">
-          <select id="rsCls" style="width:auto;min-width:180px"></select>
-          <button class="btn sec sm" id="rsAddCls">+ เพิ่มห้อง</button>
-          <button class="btn sec sm" id="rsPrint">🖨️ พิมพ์บัตรรหัส</button>
-          <button class="btn red sm" id="rsDelCls">ลบห้องนี้</button>
+          <select id="plType" style="width:auto"><option value="">ทุกประเภท</option><option value="student">นักเรียน</option><option value="general">บุคคลทั่วไป</option></select>
+          <select id="plCls" style="width:auto;min-width:160px"><option value="">ทุกห้อง</option></select>
         </div>
-        <div id="rsBody"></div>
+        <div class="scroll"><table><thead><tr><th>ชื่อผู้เล่น</th><th>ประเภท</th><th>ชื่อ-สกุล</th><th>ห้อง</th><th>XP</th><th>อีเมลภายในระบบ</th><th></th></tr></thead><tbody id="plRows"></tbody></table></div>
+        <div class="mut" style="font-size:.9rem;margin-top:10px;line-height:1.7">
+          <b>ผู้เล่นลืมรหัสผ่าน:</b> กดปุ่ม "คัดลอกอีเมล" ของผู้เล่นคนนั้น → เปิด Firebase Console → Authentication → Users → วางในช่องค้นหา →
+          กดจุด ⋮ ท้ายแถว → Delete account → บอกผู้เล่นให้สมัครใหม่ด้วย<b>ชื่อผู้เล่นเดิม</b> XP และเหรียญเดิมยังอยู่ครบ</div>
       </div>
 
       <div id="tSet" class="panel tab hide">
@@ -102,10 +107,10 @@
 
       <div id="tBoard" class="panel tab hide">
         <div class="tools">
-          <select id="bdCls" style="width:auto;min-width:160px"><option value="">ทุกห้อง</option></select>
+          <select id="bdCls" style="width:auto;min-width:160px"><option value="">ทุกห้อง/ประเภท</option></select>
           <button class="btn red sm" id="bdReset">รีเซ็ตคะแนนทุกคน</button>
         </div>
-        <div class="scroll"><table><thead><tr><th>#</th><th>ชื่อ</th><th>ห้อง</th><th>เลเวล</th><th>XP</th><th>เล่น</th><th>ชนะ</th><th>ลงถูก</th><th>วางผิด</th><th>ความถูกต้อง</th><th>เหรียญ</th><th></th></tr></thead><tbody id="bdRows"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>#</th><th>ชื่อผู้เล่น</th><th>ห้อง</th><th>เลเวล</th><th>XP</th><th>เล่น</th><th>ชนะ</th><th>ลงถูก</th><th>วางผิด</th><th>ความถูกต้อง</th><th>เหรียญ</th><th></th></tr></thead><tbody id="bdRows"></tbody></table></div>
       </div>
 
       <div id="tMiss" class="panel tab hide">
@@ -128,7 +133,7 @@
       </div>
 
       <div id="tCards" class="panel tab hide">
-        <p class="mut" style="margin-top:0">แต่ละเกมสุ่มอัตราส่วนอย่างต่ำ 8 แบบ จากคลัง 16 แบบด้านล่าง (ต่างชุดกันไม่เท่ากันเลย) ชุดละ 10 ใบ = ตัวเลข 8 ใบ + ภาพสิ่งของ 2 ใบ (สุ่มคู่ภาพทุกเกม) · แต้มบนการ์ด (ชุดละ -2, -1, 0, 0, 1, 1, 2, 2, 3, 3) สุ่มใหม่ทุกเกม</p>
+        <p class="mut" style="margin-top:0">แต่ละเกมสุ่มอัตราส่วนอย่างต่ำ 8 แบบ จากคลัง 16 แบบด้านล่าง (ต่างชุดกันไม่เท่ากันเลย) ชุดละ 10 ใบ = ตัวเลข 8 ใบ + ภาพสิ่งของ 2 ใบ (สุ่มคู่ภาพทุกเกม) · แต้มบนการ์ดตามความยาก: ตัวเลขคูณ 1–2 = 1 แต้ม, คูณ 3–5 = 2 แต้ม, คูณ 6–10 และการ์ดภาพ = 3 แต้ม</p>
         <h3>คลังอัตราส่วน 16 แบบ</h3>
         <div id="poolList" class="setcards" style="margin-bottom:14px"></div>
         <div class="tools"><button class="btn sec sm" id="cdRand">🔀 สุ่มตัวอย่างสำรับ 1 เกม</button></div>

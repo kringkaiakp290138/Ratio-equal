@@ -45,7 +45,7 @@
       uid = u.uid;
       setNet(true, 'ออนไลน์แล้ว — เล่นกับเพื่อนต่างเครื่องได้');
       db.ref('config').on('value', c => { const v = c.val() || {}; CFG.soloCap = (typeof v.soloCap === 'number') ? v.soloCap : 300; });
-      restoreLogin();
+      handleAccount(u);
     });
   }
 
@@ -63,16 +63,27 @@
     { id: 'correct100', ic: '🎓', name: 'เซียนอัตราส่วน', desc: 'ลงการ์ดถูกสะสม 100 ใบ', t: p => p.correct >= 100 },
     { id: 'win10', ic: '👑', name: 'ราชาอัตราส่วน', desc: 'ได้อันดับ 1 สะสม 10 ครั้ง', t: p => p.wins >= 10 }
   ];
-  const DEF = () => ({ name: '', cls: '', no: 0, xp: 0, games: 0, wins: 0, correct: 0, wrong: 0, pic: 0, badges: {}, soloDay: '', soloXp: 0 });
-  // LOGIN = นักเรียนที่เข้าสู่ระบบ {sid, key, name, clsName, no, ok} / null = ผู้เยี่ยมชม (เล่นได้ แต่ไม่ได้ XP)
-  let LOGIN = (() => { try { return JSON.parse(localStorage.getItem('er_login') || 'null'); } catch (e) { return null; } })();
-  if (LOGIN) LOGIN.ok = false;
+  /* ---------- บัญชีผู้เล่น (สมัครเอง) ----------
+     ใช้ระบบอีเมล/รหัสผ่านของ Firebase โดยสร้าง "อีเมลภายใน" จากชื่อผู้เล่น (นักเรียนไม่ต้องมีอีเมลจริง)
+     ข้อมูลผู้เล่นเก็บที่ profiles/<รหัสจากชื่อผู้เล่น> → ถ้าครูลบบัญชีให้สมัครใหม่ด้วยชื่อเดิม XP เดิมยังอยู่ */
+  const PLAYER_DOMAIN = 'players.ratio-equal.app';
+  const PREFIXES = ['เด็กชาย', 'เด็กหญิง', 'นาย', 'นางสาว'];
+  const DEF = () => ({ type: '', player: '', prefix: '', fullname: '', cls: '', clsId: '', xp: 0, games: 0, wins: 0, correct: 0, wrong: 0, pic: 0, badges: {}, soloDay: '', soloXp: 0 });
+  let ACC = null;            // { key } เมื่อเข้าสู่ระบบด้วยบัญชีผู้เล่น / null = ผู้เยี่ยมชม (เล่นได้ แต่ไม่ได้ XP)
   let P = DEF();
   let guestName = localStorage.getItem('er_guest') || '';
+  let lgTab = 'login';
+  let registering = false;   // กันไม่ให้ตัวโหลดข้อมูลเขียนทับข้อมูลระหว่างสมัคร
   const CFG = { soloCap: 300 };
-  const isStudent = () => !!(LOGIN && LOGIN.ok && db && uid);
-  const myName = () => (LOGIN && LOGIN.ok) ? LOGIN.name : guestName;
-  function saveLogin() { try { if (LOGIN) localStorage.setItem('er_login', JSON.stringify(LOGIN)); else localStorage.removeItem('er_login'); } catch (e) { } }
+  const isStudent = () => !!(ACC && db && uid);   // มีบัญชีผู้เล่น (นักเรียนหรือบุคคลทั่วไป)
+  const myName = () => ACC ? (P.player || localStorage.getItem('er_player') || 'ผู้เล่น') : guestName;
+  const normName = n => String(n || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  async function nameKey(n) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normName(n)));
+    return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  }
+  const emailOf = key => `p${key}@${PLAYER_DOMAIN}`;
+  const keyOfEmail = e => { const m = /^p([0-9a-f]{40})@(.+)$/.exec(e || ''); return m && m[2] === PLAYER_DOMAIN ? m[1] : null; };
   function levelOf(xp) {
     let lv = 1;
     while (xp >= 50 * lv * (lv + 1)) lv++;
@@ -81,53 +92,85 @@
   }
   const bkkDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 
-  // เข้าสู่ระบบ: ห้อง + เลขที่ + รหัส 4 หลัก (ตรวจด้วยกฎฐานข้อมูล ไม่ต้องใช้เซิร์ฟเวอร์)
-  async function doLogin(clsId, no, pin) {
-    if (!db || !uid) return toast('ยังเชื่อมต่อ Firebase ไม่ได้', 'bad');
-    const key = `${clsId}_${no}_${pin}`;
-    try {
-      const v = (await db.ref('logins/' + key).get()).val();
-      if (!v) return toast('ห้อง เลขที่ หรือรหัสไม่ถูกต้อง', 'bad');
-      await db.ref('sessions/' + uid).set({ sid: v.sid, key, at: firebase.database.ServerValue.TIMESTAMP });
-      LOGIN = { sid: v.sid, key, name: v.name, clsName: v.clsName || '', no: v.no || no, ok: true };
-      saveLogin();
-      await loadRemoteProfile();
-      toast(`สวัสดี ${esc(v.name)} 👋`, 'ok');
-    } catch (e) { toast('เข้าสู่ระบบไม่ได้: ' + esc(e.message), 'bad'); }
-  }
-  async function restoreLogin() {
-    if (!LOGIN || !db || !uid) { renderProfile(); return; }
-    try {
-      await db.ref('sessions/' + uid).set({ sid: LOGIN.sid, key: LOGIN.key, at: firebase.database.ServerValue.TIMESTAMP });
-      LOGIN.ok = true;
-      await loadRemoteProfile();
-    } catch (e) {
-      LOGIN = null; saveLogin();
-      toast('รหัสของคุณถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', 'bad');
-      renderProfile();
-    }
-  }
-  async function doLogout() {
-    try { if (db && uid) await db.ref('sessions/' + uid).remove(); } catch (e) { }
-    LOGIN = null; saveLogin(); P = DEF(); renderProfile();
+  async function handleAccount(u) {
+    const key = keyOfEmail(u.email);
+    if (key) { ACC = { key }; if (!registering) await loadRemoteProfile(); }
+    else { ACC = null; P = DEF(); renderProfile(); }
   }
   async function loadRemoteProfile() {
+    if (!ACC) return;
     try {
-      const r = (await db.ref('profiles/' + LOGIN.sid).get()).val();
+      const r = (await db.ref('profiles/' + ACC.key).get()).val();
       P = Object.assign(DEF(), r || {});
       P.badges = (r && r.badges) || {};
-    } catch (e) { console.warn(e); P = DEF(); }
-    P.name = LOGIN.name; P.cls = LOGIN.clsName; P.no = LOGIN.no;
+      if (!P.player) P.player = localStorage.getItem('er_player') || '';
+    } catch (e) { console.warn(e); }
+    renderProfile();
+  }
+  function authMsg(e) {
+    const c = (e && e.code) || '';
+    if (c === 'auth/email-already-in-use') return 'ชื่อผู้เล่นนี้มีคนใช้แล้ว ลองชื่ออื่น';
+    if (c === 'auth/weak-password') return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัว';
+    if (/wrong-password|user-not-found|invalid-credential|invalid-login-credentials/.test(c)) return 'ชื่อผู้เล่นหรือรหัสผ่านไม่ถูกต้อง';
+    if (c === 'auth/too-many-requests') return 'ลองผิดหลายครั้งเกินไป รอสักครู่แล้วลองใหม่';
+    if (c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation') return 'ระบบสมัครยังไม่เปิด (ครูต้องเปิด Email/Password ใน Firebase)';
+    return (e && e.message) || 'เกิดข้อผิดพลาด';
+  }
+  async function doRegister(type) {
+    if (!db || !auth) return toast('ยังเชื่อมต่อ Firebase ไม่ได้', 'bad');
+    const v = id => ($('#' + id) ? $('#' + id).value.trim() : '');
+    const player = v('rgName'), pw = $('#rgPw').value, pw2 = $('#rgPw2').value;
+    if (player.length < 2 || player.length > 20) return toast('ชื่อผู้เล่นยาว 2–20 ตัวอักษร', 'bad');
+    let prefix = '', fullname = '', clsId = '', cls = '';
+    if (type === 'student') {
+      prefix = v('rgPrefix'); fullname = v('rgFull'); clsId = v('rgCls');
+      if (!prefix) return toast('เลือกคำนำหน้า', 'bad');
+      if (fullname.length < 3) return toast('พิมพ์ชื่อ-สกุลให้ครบ', 'bad');
+      if (!clsId) return toast('เลือกห้องเรียน', 'bad');
+      cls = $('#rgCls').selectedOptions[0].textContent;
+    }
+    if (pw.length < 6) return toast('รหัสผ่านต้องมีอย่างน้อย 6 ตัว', 'bad');
+    if (pw !== pw2) return toast('ยืนยันรหัสผ่านไม่ตรงกัน', 'bad');
+    registering = true;
+    try {
+      const key = await nameKey(player);
+      localStorage.setItem('er_player', player);
+      await auth.createUserWithEmailAndPassword(emailOf(key), pw);
+      ACC = { key };
+      const old = (await db.ref('profiles/' + key).get()).val() || {};   // เคยมีข้อมูล (ครูลบบัญชีให้สมัครใหม่) → XP เดิมยังอยู่
+      P = Object.assign(DEF(), old, { type, player, prefix, fullname, cls, clsId });
+      P.badges = old.badges || {};
+      await pushProfile();
+      renderProfile();
+      lgTab = 'login';
+      toast(`สมัครสำเร็จ ยินดีต้อนรับ ${esc(player)} 🎉`, 'ok');
+    } catch (e) { toast(esc(authMsg(e)), 'bad'); }
+    finally { registering = false; }
+  }
+  async function doLogin() {
+    if (!db || !auth) return toast('ยังเชื่อมต่อ Firebase ไม่ได้', 'bad');
+    const player = $('#lgName').value.trim(), pw = $('#lgPw').value;
+    if (!player || !pw) return toast('พิมพ์ชื่อผู้เล่นและรหัสผ่าน', 'bad');
+    try {
+      const key = await nameKey(player);
+      localStorage.setItem('er_player', player);
+      await auth.signInWithEmailAndPassword(emailOf(key), pw);
+      toast(`สวัสดี ${esc(player)} 👋`, 'ok');
+    } catch (e) { toast(esc(authMsg(e)), 'bad'); }
+  }
+  async function doLogout() {
+    ACC = null; P = DEF(); lgTab = 'login';
+    try { await auth.signOut(); } catch (e) { }
     renderProfile();
   }
   async function pushProfile() {
     if (!isStudent()) return;
     const data = {
-      name: LOGIN.name, cls: LOGIN.clsName || '', no: LOGIN.no || 0, xp: P.xp, level: levelOf(P.xp).lv, games: P.games, wins: P.wins,
-      correct: P.correct, wrong: P.wrong, pic: P.pic, badges: P.badges, soloDay: P.soloDay || '', soloXp: P.soloXp || 0,
-      updatedAt: firebase.database.ServerValue.TIMESTAMP
+      type: P.type || 'general', player: P.player || myName(), prefix: P.prefix || '', fullname: P.fullname || '', cls: P.cls || '', clsId: P.clsId || '',
+      xp: P.xp, level: levelOf(P.xp).lv, games: P.games, wins: P.wins, correct: P.correct, wrong: P.wrong, pic: P.pic,
+      badges: P.badges, soloDay: P.soloDay || '', soloXp: P.soloXp || 0, updatedAt: firebase.database.ServerValue.TIMESTAMP
     };
-    try { await db.ref('profiles/' + LOGIN.sid).set(data); }
+    try { await db.ref('profiles/' + ACC.key).set(data); }
     catch (e) { console.warn('save profile', e); toast('บันทึก XP ไม่สำเร็จ ลองเข้าสู่ระบบใหม่', 'bad'); }
   }
   async function renderProfile() {
@@ -136,8 +179,9 @@
       lb.classList.add('hide'); gb.classList.add('hide');
       const L = levelOf(P.xp);
       const got = BADGES.filter(b => P.badges[b.id]).map(b => b.ic).join('');
+      const who = P.type === 'student' ? `${esc(P.prefix)}${esc(P.fullname)} · ${esc(P.cls)}` : 'บุคคลทั่วไป';
       $('#profileCard').innerHTML = `
-        <div class="who"><span>👤 <b>${esc(LOGIN.name)}</b> · ${esc(LOGIN.clsName)} เลขที่ ${esc(LOGIN.no)}</span><button class="btn gh sm" id="bLogout">ออกจากระบบ</button></div>
+        <div class="who"><span>👤 <b>${esc(P.player)}</b> <span class="mut">(${who})</span></span><button class="btn gh sm" id="bLogout">ออกจากระบบ</button></div>
         <div class="top"><div class="lvbadge">${L.lv}</div>
           <div class="meta"><div class="ttl">เลเวล ${L.lv} · ${L.title}</div>
             <div class="xpbar"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
@@ -150,27 +194,44 @@
     $('#profileCard').innerHTML = `<div class="mut" style="font-size:.9rem">🙂 เล่นแบบ<b>ผู้เยี่ยมชม</b> — เล่นได้ทุกโหมด แต่ไม่ได้ XP และเหรียญ</div>`;
     if (!db || !uid) { lb.classList.add('hide'); return; }
     lb.classList.remove('hide');
-    let opts = '<option value="">— เลือกห้อง —</option>';
-    try {
-      const cl = (await db.ref('classes').get()).val() || {};
-      opts += Object.keys(cl).sort((a, b) => String(cl[a].name).localeCompare(String(cl[b].name), 'th')).map(id => `<option value="${esc(id)}">${esc(cl[id].name)}</option>`).join('');
-    } catch (e) { console.warn(e); }
-    const keep = $('#lgCls') ? $('#lgCls').value : '';
-    lb.innerHTML = `<div class="lgtitle">🔐 นักเรียนเข้าสู่ระบบ (สะสม XP และเหรียญ)</div>
-      <div class="lgrow"><select id="lgCls">${opts}</select>
-        <input id="lgNo" inputmode="numeric" maxlength="3" placeholder="เลขที่">
-        <input id="lgPin" inputmode="numeric" maxlength="4" placeholder="รหัส 4 หลัก" type="password">
-        <button class="btn sm" id="lgGo">เข้าสู่ระบบ</button></div>`;
-    if (keep) $('#lgCls').value = keep;
-    const go = () => {
-      const c = $('#lgCls').value, n = parseInt($('#lgNo').value, 10), pin = $('#lgPin').value.trim();
-      if (!c) return toast('เลือกห้องก่อน', 'bad');
-      if (!(n > 0)) return toast('พิมพ์เลขที่ให้ถูกต้อง', 'bad');
-      if (!/^\d{4}$/.test(pin)) return toast('รหัสต้องเป็นตัวเลข 4 หลัก', 'bad');
-      doLogin(c, n, pin);
-    };
-    $('#lgGo').onclick = go;
-    $('#lgPin').onkeydown = e => { if (e.key === 'Enter') go(); };
+    let clsOpts = '';
+    if (lgTab === 'student') {
+      try {
+        const cl = (await db.ref('classes').get()).val() || {};
+        const ids = Object.keys(cl).sort((a, b) => String(cl[a].name).localeCompare(String(cl[b].name), 'th'));
+        clsOpts = ids.length ? '<option value="">— เลือกห้อง —</option>' + ids.map(id => `<option value="${esc(id)}">${esc(cl[id].name)}</option>`).join('')
+          : '<option value="">— ยังไม่มีรายชื่อห้อง (แจ้งครู) —</option>';
+      } catch (e) { clsOpts = '<option value="">— โหลดรายชื่อห้องไม่ได้ —</option>'; }
+    }
+    const tab = (k, t) => `<button class="lgtab ${lgTab === k ? 'on' : ''}" data-lt="${k}">${t}</button>`;
+    const pwRows = `<input id="rgPw" type="password" maxlength="40" placeholder="ตั้งรหัสผ่าน (อย่างน้อย 6 ตัว)" autocomplete="new-password">
+      <input id="rgPw2" type="password" maxlength="40" placeholder="พิมพ์รหัสผ่านอีกครั้ง" autocomplete="new-password">`;
+    let pane;
+    if (lgTab === 'login') pane = `<div class="lgform">
+        <input id="lgName" maxlength="20" placeholder="ชื่อผู้เล่น" autocomplete="username">
+        <input id="lgPw" type="password" maxlength="40" placeholder="รหัสผ่าน" autocomplete="current-password">
+        <button class="btn" id="lgGo">เข้าสู่ระบบ</button></div>`;
+    else if (lgTab === 'student') pane = `<div class="lgform">
+        <input id="rgName" maxlength="20" placeholder="ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)" autocomplete="username">
+        <div class="lg2"><select id="rgPrefix"><option value="">คำนำหน้า</option>${PREFIXES.map(x => `<option>${x}</option>`).join('')}</select>
+          <input id="rgFull" maxlength="60" placeholder="ชื่อ-สกุล"></div>
+        <select id="rgCls">${clsOpts}</select>
+        ${pwRows}
+        <button class="btn" id="rgGo">สมัครสมาชิก (นักเรียน)</button></div>`;
+    else pane = `<div class="lgform">
+        <input id="rgName" maxlength="20" placeholder="ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)" autocomplete="username">
+        ${pwRows}
+        <button class="btn" id="rgGo">สมัครสมาชิก (บุคคลทั่วไป)</button></div>`;
+    lb.innerHTML = `<div class="lgtitle">🔐 เข้าสู่ระบบเพื่อสะสม XP และเหรียญ</div>
+      <div class="lgtabs">${tab('login', 'เข้าสู่ระบบ')}${tab('student', 'สมัคร (นักเรียน)')}${tab('general', 'สมัคร (บุคคลทั่วไป)')}</div>${pane}
+      <div class="mut" style="font-size:.8rem;margin-top:6px">ลืมรหัสผ่าน: แจ้งครูให้ลบบัญชี แล้วสมัครใหม่ด้วยชื่อผู้เล่นเดิม XP เดิมยังอยู่</div>`;
+    $$('[data-lt]').forEach(b => { b.onclick = () => { lgTab = b.dataset.lt; renderProfile(); }; });
+    if (lgTab === 'login') {
+      $('#lgGo').onclick = doLogin;
+      $('#lgPw').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+    } else {
+      $('#rgGo').onclick = () => doRegister(lgTab);
+    }
   }
 
   // ---------- แมตช์ (หลายเกม หมุนคนเริ่ม) ----------
@@ -209,7 +270,7 @@
     const key = 'er_aw_' + (M ? M.id : s.gid);
     if (G.myAward && G.myAward.key === key) return null;
     if (!isStudent()) { G.myAward = { key, guest: true }; return G.myAward; }
-    const old = localStorage.getItem(key + '_' + LOGIN.sid);
+    const old = localStorage.getItem(key + '_' + ACC.key);
     if (old) { G.myAward = JSON.parse(old); return null; }
     const n = s.seats.length;
     let st, rank, out;
@@ -252,7 +313,7 @@
     nb.forEach(b => { P.badges[b.id] = true; });
     const after = levelOf(P.xp).lv;
     G.myAward = { key, xp, parts, notes, rank, badges: nb.map(b => b.ic + ' ' + b.name), levelUp: after > before ? after : 0 };
-    try { localStorage.setItem(key + '_' + LOGIN.sid, JSON.stringify(G.myAward)); } catch (e) { }
+    try { localStorage.setItem(key + '_' + ACC.key, JSON.stringify(G.myAward)); } catch (e) { }
     pushProfile(); renderProfile();
     return G.myAward;
   }
@@ -263,7 +324,8 @@
     try {
       const d = D(), x = d.byId(card), y = d.byId(top);
       db.ref('mistakes').push({
-        uid, sid: isStudent() ? LOGIN.sid : '', cls: isStudent() ? LOGIN.clsName : 'ผู้เยี่ยมชม',
+        uid, sid: isStudent() ? ACC.key : '', cls: isStudent() ? (P.type === 'student' ? P.cls : 'บุคคลทั่วไป') : 'ผู้เยี่ยมชม',
+        full: isStudent() && P.type === 'student' ? `${P.prefix}${P.fullname}` : '',
         name: myName() || 'ไม่ระบุชื่อ', type, card: `${x.a}:${x.b}`, pile: `${y.a}:${y.b}`,
         pic: !!(x.pic || y.pic), mode: G.mode || '', room: G.code || '',
         at: firebase.database.ServerValue.TIMESTAMP
@@ -879,7 +941,7 @@
   /* ---------------- จบเกม ---------------- */
   function awardHTML(aw) {
     if (!aw) return '';
-    if (aw.guest) return `<div class="xpsum"><b>🙂 ผู้เยี่ยมชมไม่ได้รับ XP และเหรียญ</b><div class="mut" style="font-size:.9rem">เข้าสู่ระบบด้วยห้อง เลขที่ และรหัส 4 หลัก เพื่อสะสม XP</div></div>`;
+    if (aw.guest) return `<div class="xpsum"><b>🙂 ผู้เยี่ยมชมไม่ได้รับ XP และเหรียญ</b><div class="mut" style="font-size:.9rem">สมัครสมาชิกหรือเข้าสู่ระบบด้วยชื่อผู้เล่นและรหัสผ่าน เพื่อสะสม XP</div></div>`;
     return `<div class="xpsum"><div class="big">+${aw.xp} XP</div>
       ${aw.parts.filter(p => p[1] > 0).map(p => `<div class="ln"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
       ${(aw.notes || []).map(t => `<div class="ln"><span>${esc(t)}</span></div>`).join('')}
@@ -946,9 +1008,9 @@
     openModal(`<h2>📖 วิธีเล่น</h2><div class="howto"><ol>
       <li>ผู้เล่นคนแรก (เจ้าของห้อง) แจกการ์ดเริ่มจากตนเอง เวียนตามเข็มนาฬิกา คนละ 5 ใบ</li>
       <li>หงายการ์ดกลางวง 8 ใบ ตาม 8 ทิศ (ชุดละ 1 ใบ) การ์ดที่เหลือเป็นกองจั่วตรงกลาง</li>
-      <li>การ์ดทุกใบมีแต้ม <b>-2 ถึง +3</b> (มุมขวาบนของการ์ด) สุ่มใหม่ทุกเกม</li>
+      <li>การ์ดทุกใบมีแต้ม <b>1 ถึง 3</b> ตามความยาก (มุมซ้ายบนของการ์ด): ตัวเลขน้อย 1 แต้ม · ตัวเลขกลาง 2 แต้ม · ตัวเลขมากและการ์ดภาพ 3 แต้ม</li>
       <li>ผลัดกันเล่นตามเข็มนาฬิกา ถึงตาเรา เลือกการ์ด 1 ใบ วางบนกองที่เป็น <b>อัตราส่วนที่เท่ากัน</b></li>
-      <li>🗂️ <b>เก็บกอง</b> กองไหนครบ 4 ใบ คนที่ลงใบที่ 4 ได้เก็บกอง ได้แต้มรวมทั้ง 4 ใบ (อาจติดลบ!) แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
+      <li>🗂️ <b>เก็บกอง</b> กองไหนครบ 6 ใบ คนที่ลงใบที่ 6 ได้เก็บกอง ได้แต้มรวมทั้ง 6 ใบ แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
       <li>ไม่มีใบไหนเท่ากับกองใดเลย → กด <b>"ไม่มีใบเท่ากัน – จั่ว"</b> จั่วจนเจอใบที่ลงได้ แล้วต้องลงใบนั้นทันที (ถ้ากองจั่วหมด = ผ่านตา)</li>
       <li>❌ วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
       <li>มีคนลงหมดมือ → เล่นต่อจนครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม</li>
@@ -957,12 +1019,12 @@
       <li>🏆 <b>โหมดแมตช์</b> (เลือกได้ทั้งเล่นเดี่ยวและในห้อง): เล่นเท่าจำนวนผู้เล่น ทุกคนได้เป็นคนเริ่มคนละครั้ง รวมแต้มทุกเกมหาผู้ชนะ</li>
       <li>การ์ดภาพ: นับจำนวนสิ่งของซ้ายและขวา เช่น 🍎🍎 : 🍊🍊🍊 คือ 2 : 3</li></ol>
       <p>💡 <b>เคล็ดลับ</b> ทำให้เป็นอย่างต่ำก่อน หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</p>
-      <p>⭐ <b>XP</b> (เฉพาะนักเรียนที่เข้าสู่ระบบ) ลงถูก +10 · ลงภายใน 3 วินาที +5 · ถูกติดกัน 3 ครั้งขึ้นไปได้โบนัส · อันดับ 1/2/3 ได้ +50/+30/+20<br>
+      <p>⭐ <b>XP</b> (เฉพาะผู้ที่สมัครสมาชิกแล้ว) ลงถูก +10 · ลงภายใน 3 วินาที +5 · ถูกติดกัน 3 ครั้งขึ้นไปได้โบนัส · อันดับ 1/2/3 ได้ +50/+30/+20<br>
       แล้วคูณตามคู่แข่ง (เฉลี่ยทุกคน): บอทง่าย ×0.5 · ปานกลาง ×1 · ยาก ×1.5 · เพื่อนจริง ×2 · เล่นกับบอทล้วนมีเพดาน XP ต่อวันตามที่ครูตั้ง</p></div>
       <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
   }
   function showBadges() {
-    if (!isStudent()) { openModal(`<h2>🎖️ เหรียญของฉัน</h2><p>ผู้เยี่ยมชมยังไม่มีเหรียญ เข้าสู่ระบบด้วยห้อง เลขที่ และรหัส 4 หลัก เพื่อสะสมเหรียญและ XP</p><div class="acts"><button class="btn" data-close>ปิด</button></div>`); return; }
+    if (!isStudent()) { openModal(`<h2>🎖️ เหรียญของฉัน</h2><p>ผู้เยี่ยมชมยังไม่มีเหรียญ สมัครสมาชิกหรือเข้าสู่ระบบ เพื่อสะสมเหรียญและ XP</p><div class="acts"><button class="btn" data-close>ปิด</button></div>`); return; }
     openModal(`<h2>🎖️ เหรียญของฉัน (${BADGES.filter(b => P.badges[b.id]).length}/${BADGES.length})</h2>
       <div class="bgrid">${BADGES.map(b => `<div class="b ${P.badges[b.id] ? '' : 'lock'}"><div class="ic">${b.ic}</div><div class="t">${b.name}</div><div class="d">${b.desc}</div></div>`).join('')}</div>
       <div class="acts"><button class="btn" data-close>ปิด</button></div>`);
@@ -977,7 +1039,7 @@
       rows.reverse();
       if (!rows.length) { $('#lbList').innerHTML = 'ยังไม่มีใครติดอันดับ — เล่นเกมแรกเลย!'; return; }
       $('#lbList').innerHTML = `<table class="lbt"><tr><th>#</th><th>ชื่อ</th><th>Lv</th><th>XP</th><th>ชนะ</th><th>🎖️</th></tr>${rows.map((r, i) => `
-        <tr class="${isStudent() && r.id === LOGIN.sid ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${esc(r.name)}<div class="mut" style="font-size:.8rem">${esc(r.cls || '')}</div></td><td>${levelOf(r.xp || 0).lv}</td><td>${r.xp || 0}</td><td>${r.wins || 0}</td><td>${Object.keys(r.badges || {}).length}</td></tr>`).join('')}</table>`;
+        <tr class="${isStudent() && r.id === ACC.key ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${esc(r.player || r.name)}<div class="mut" style="font-size:.8rem">${esc(r.type === 'student' ? r.cls || '' : 'บุคคลทั่วไป')}</div></td><td>${levelOf(r.xp || 0).lv}</td><td>${r.xp || 0}</td><td>${r.wins || 0}</td><td>${Object.keys(r.badges || {}).length}</td></tr>`).join('')}</table>`;
     } catch (e) { $('#lbList').innerHTML = 'โหลดอันดับไม่ได้: ' + esc(e.message); }
   }
 
