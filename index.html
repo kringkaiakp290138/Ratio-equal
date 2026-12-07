@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>เกมการ์ดอัตราส่วนที่เท่ากัน</title>
   <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="อัตราส่วน 8 ทิศ">
 </head>
 <body>
 
@@ -96,5 +102,11 @@
   <script src="js/cards.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
+<script>
+  // ติดตั้งเป็นแอปได้ (แยกจากเกมอื่นบนเว็บเดียวกัน)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('sw', e); });
+  }
+</script>
 </body>
 </html>

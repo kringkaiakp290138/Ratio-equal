@@ -1,0 +1,33 @@
+{
+  "name": "เกมการ์ดอัตราส่วนที่เท่ากัน",
+  "short_name": "อัตราส่วน 8 ทิศ",
+  "description": "เกมการ์ดอัตราส่วนที่เท่ากัน ม.1 เก็บกอง 8 ทิศ เล่นเดี่ยวกับบอทหรือแข่งกับเพื่อน",
+  "lang": "th",
+  "id": "./?app=ratio-equal",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1e1b4b",
+  "theme_color": "#1e1b4b",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
