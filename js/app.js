@@ -377,7 +377,7 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
   }
   function confetti() {
-    const cols = ['#ff7a1a', '#ffc85a', '#fbf3e8', '#ff5f14', '#4fdc8f'];
+    const cols = ['#ff7a1a', '#ffc85a', '#3f8cff', '#9b6bff', '#4fdc8f'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
