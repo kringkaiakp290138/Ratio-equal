@@ -3,7 +3,7 @@
    พื้นกรมท่าอมม่วง มีแสงน้ำเงิน-ม่วงฟุ้ง · แผงเป็นกระจกมืดโปร่งแสง (เบลอพื้นหลัง)
    ปุ่มหลักไล่เฉดส้ม → ทอง · ปุ่มรองน้ำเงินสด · ปุ่มอันตรายแดง · กระดานเป็นโต๊ะน้ำเงินเรืองแสง
    รูปทรงคงเดิม: ตัดมุมเฉียงคม · ปุ่มทรงเฉียง · จัดวางไม่สมมาตร · ตัวหนา Kanit เนื้อหา IBM Plex Sans Thai
-   สีการ์ดตามแต้ม: +1 ฟ้า · +2 ทอง · +3 ส้มแดง (สีไม่บอกว่าใบไหนชุดเดียวกัน)
+   การ์ดหน้าขาว แถบหัวการ์ดบอกแต้ม สีตามแต้ม: +1 ฟ้า · +2 ทอง · +3 ส้มแดง (สีไม่บอกว่าใบไหนชุดเดียวกัน)
    ไฟล์นี้โหลดต่อจาก style.css และ icons.css ถ้าลบบรรทัด <link> ของไฟล์นี้ออก จะกลับเป็นหน้าตาพื้นฐาน
    ===================================================================== */
 @import url('https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,600;0,700;0,800;1,800;1,900&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap');
@@ -284,46 +284,43 @@ a.btn.full { display: flex; width: 100%; }
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding: 1px 12px; }
 .rcard.emptyc { color: var(--steel); background: rgba(0, 0, 0, .2); border: 2px dashed var(--ink4); border-radius: 0; font-family: var(--fu); }
 
-/* ---------- การ์ด: กระจกมืดอมน้ำตาล ตัวเลขขาวหนา มุมตัดเฉียง แสงสีตามแต้ม ----------
-   พื้นการ์ดวาดใน ::before (ตัดมุมด้วย clip-path) เพื่อให้ป้ายแต้มยื่นออกนอกการ์ดได้ไม่ถูกตัด
-   เงาใช้ filter ที่ตัวการ์ด จึงเป็นรูปทรงเดียวกับการ์ด */
-.rcard { --hc: var(--white); color: var(--white); border: 0; border-radius: 0; background: none; box-shadow: none;
-  filter: drop-shadow(0 8px 14px rgba(3, 5, 30, .6)); }
+/* ---------- การ์ด: หน้าขาวแบบไพ่จริง ตัดกับโต๊ะสีน้ำเงิน · แถบหัวการ์ดบอกแต้ม (สีตามแต้ม) ----------
+   พื้นการ์ดวาดใน ::before (ตัดมุมด้วย clip-path) · แถบแต้มอยู่ในพื้นที่ที่จองไว้ด้านบน
+   ตัวเลข/ภาพอยู่ในพื้นที่ที่เหลือ จึงไม่ถูกบัง · เงาใช้ filter ที่ตัวการ์ด จึงเป็นรูปทรงเดียวกับการ์ด */
+.rcard { --hc: #5fb0ff; --hd: #1f6fe0; --ht: #0b2a5c;
+  color: #151b4f; border: 0; border-radius: 0; background: none; box-shadow: none;
+  filter: drop-shadow(0 6px 10px rgba(3, 5, 30, .55)); }
 .rcard::before { content: ''; position: absolute; inset: 0; z-index: 0;
   clip-path: polygon(0 0, 82% 0, 100% 13%, 100% 100%, 18% 100%, 0 87%);
   background:
-    linear-gradient(var(--hc), var(--hc)) left bottom / 100% calc(var(--cw) * .05) no-repeat,
-    linear-gradient(var(--hc), var(--hc)) left top / calc(var(--cw) * .05) 46% no-repeat,
-    radial-gradient(ellipse 90% 60% at 20% 0%, color-mix(in srgb, var(--hc) 22%, transparent), transparent 70%),
-    linear-gradient(165deg, #2f3596, #1c2063 60%, #141745); }
+    linear-gradient(var(--hc), var(--hc)) left bottom / 100% calc(var(--cw) * .045) no-repeat,
+    linear-gradient(175deg, #ffffff 0%, #f6f7fd 55%, #e6eafa 100%); }
 .rcard > * { position: relative; z-index: 1; }
 .rcard > .cpt { position: absolute; z-index: 2; }
-.rcard.pt1 { --hc: #8fd0ff; }
-.rcard.pt2 { --hc: var(--gold); }
-.rcard.pt3 { --hc: #ff6a2b; }
+.rcard:has(> .cpt), .rcard.pic:has(> .cpt) { padding-top: calc(var(--cw) * .24); }
+.rcard.pt1 { --hc: #5fb0ff; --hd: #1f6fe0; --ht: #0b2a5c; }
+.rcard.pt2 { --hc: #ffc247; --hd: #c27c00; --ht: #4a2c00; }
+.rcard.pt3 { --hc: #ff6a2b; --hd: #e2481a; --ht: #ffffff; }
 .rcard::after { content: none; }
-.rnum { font-family: var(--fh); font-weight: 800; color: var(--white); text-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
-.rnum i { color: var(--hc); font-style: normal; }
-.rcard.pt1 .rnum i { color: var(--hc); }
-.pcolon { color: var(--hc); font-family: var(--fh); font-weight: 800; text-shadow: none; }
-.rcard.pt1 .pcolon { color: var(--hc); }
-.rcard.pt1 .cpt { color: var(--on-ice); }
-.rcard.pic::before { background:
-    linear-gradient(var(--hc), var(--hc)) left bottom / 100% calc(var(--cw) * .05) no-repeat,
-    linear-gradient(var(--hc), var(--hc)) left top / calc(var(--cw) * .05) 46% no-repeat,
-    radial-gradient(ellipse 90% 70% at 50% 40%, rgba(180, 196, 255, .12), transparent 75%),
-    linear-gradient(165deg, #3940a8, #232873 65%, #181b52); }
+.rnum { font-family: var(--fh); font-weight: 800; color: #151b4f; text-shadow: none; }
+.rnum i { color: var(--hd); font-style: normal; }
+.pcolon { color: var(--hd); font-family: var(--fh); font-weight: 800; text-shadow: none; }
 .rcard.emptyc::before { content: none; }
-.rcard.emptyc { filter: none; }
-/* ป้ายแต้ม: แท็บเฉียงเหนือการ์ด */
-.cpt { color: var(--on-acc); background: var(--hc, var(--white)); border: 0; border-radius: 0; font: 800 calc(var(--cw) * .16) var(--fh); font-style: italic; text-shadow: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
-  clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); padding: 0 calc(var(--cw) * .07); }
-.cpt.pos, .cpt.neg, .cpt.zero { background: var(--hc, var(--white)); }
-.rcard.pt3 .cpt { color: #fff; }
-.hcard .rcard { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .6)); }
-.hcard.sel .rcard { box-shadow: none; outline: 3px solid var(--gold); outline-offset: 3px; filter: drop-shadow(0 14px 20px rgba(255, 110, 20, .45)); }
-.hcard.lock { opacity: .3; filter: none; }
+.rcard.emptyc { filter: none; color: var(--steel); }
+/* แถบแต้ม: เต็มความกว้างหัวการ์ด ตัดมุมตามการ์ด เขียน "+3 แต้ม" (การ์ดเล็กเหลือ "+3") */
+.cpt { top: 0; left: 0; right: 0; width: auto; min-width: 0; height: calc(var(--cw) * .24); border: 0; border-radius: 0; box-shadow: none; text-shadow: none;
+  display: flex; align-items: center; justify-content: flex-start; padding: 0 calc(var(--cw) * .08);
+  color: var(--ht); background: var(--hc); font: 800 clamp(9px, calc(var(--cw) * .15), 16px) / 1 var(--fh); font-style: italic; letter-spacing: .2px;
+  clip-path: polygon(0 0, 82% 0, 100% 74%, 100% 100%, 0 100%); }
+.cpt { container-type: inline-size; }
+.cpt small { display: inline; margin-left: .3em; font: 700 1em / 1 var(--fu); font-style: normal; }
+@container (max-width: 46px) { .cpt small { display: none; } }
+.cpt.pos, .cpt.neg, .cpt.zero { background: var(--hc); }
+/* ป้ายนับกอง: อยู่ตรงมุมขวาบนที่ตัดเฉียง ไม่ทับแถบแต้ม */
+.pile .pc { top: -9px; right: -12px; min-width: 28px; height: 18px; font-size: .68rem; z-index: 3; color: #fff; background: linear-gradient(180deg, #3341b0, #1a2170); box-shadow: 0 3px 6px rgba(3, 5, 30, .5); }
+.hcard .rcard { filter: drop-shadow(0 8px 12px rgba(3, 5, 30, .65)); }
+.hcard.sel .rcard { box-shadow: none; outline: 3px solid var(--gold); outline-offset: 3px; filter: drop-shadow(0 14px 20px rgba(255, 170, 40, .5)); }
+.hcard.lock { opacity: .35; filter: none; }
 .ghost { filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .6)); }
 
 /* ---------- ป๊อปอัป: อธิบาย / ผลเกม / วิธีเล่น / เหรียญ / อันดับ ---------- */

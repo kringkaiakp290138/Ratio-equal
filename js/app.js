@@ -804,20 +804,20 @@
     const dcw = bs * .15, dh = dcw * 1.38;
     const mid = { l: -dcw / 2 - 6, r: dcw / 2 + 14, t: -dh / 2 - 6, b: dh / 2 + 16 };   // กองจั่วตรงกลาง (รวมป้ายจำนวน)
     const hit = (a, c, g) => a.l < c.r + g && c.l < a.r + g && a.t < c.b + g && c.t < a.b + g;
-    // แบบเดิม (วงกลม) ไว้เทียบ: ถ้าจอเล็กมากจนแบบใหม่ได้การ์ดเล็กกว่า ให้ใช้แบบเดิม
+    // แบบเดิม (วงกลม) ใช้เมื่อหาขนาดที่ไม่ทับกันไม่ได้เลย (ลองถึงการ์ดกว้าง 40px)
     const old = Math.max(186, Math.min(W, H) - 30), legacy = { cw: Math.round(old * .165), rx: old * .37, ry: old * .37, dy: 0 };
-    for (let cw = 170; cw > legacy.cw; cw -= 2) {
-      const ch = cw * .69, tab = Math.max(cw * .14, 8);
-      const lw = Math.min(36, Math.max(24, cw * .38 + 10)), lh = Math.min(24, Math.max(16, cw * .26));   // ป้ายรวมแต้มใต้การ์ด
+    for (let cw = 170; cw >= 40; cw -= 2) {
+      const ch = cw * .69, tab = Math.max(cw * .14, 10);
+      const lw = Math.min(36, Math.max(24, cw * .38 + 10)), lh = 25;   // ป้ายรวมแต้มใต้การ์ด (เว้นห่างจากการ์ด 5px + สูงราว 18px)
       // หนึ่งกอง = ตัวการ์ด (รวมป้ายแต้มด้านบนและป้ายนับกองมุมขวา) + ป้ายรวมแต้มด้านล่าง
-      const top = ch + tab, bot = ch + lh, halfW = Math.max(cw / 2 + 8, lw);
+      const top = ch + tab, bot = ch + lh, halfW = Math.max(cw / 2 + 12, lw);
       const rxMax = W / 2 - halfW - 2, ryMax = H / 2 - (top + bot) / 2 - 2;
       if (rxMax <= 0 || ryMax <= 0) continue;
       const rx = Math.min(rxMax, ryMax * 2.2), ry = Math.min(ryMax, rxMax * 2.2), dy = (top - bot) / 2;
       const parts = [];
       for (let i = 0; i < n; i++) {
         const t = i * 2 * Math.PI / n, x = rx * Math.sin(t), y = dy - ry * Math.cos(t);
-        parts.push([{ l: x - cw / 2, r: x + cw / 2 + 8, t: y - top, b: y + ch }, { l: x - lw, r: x + lw, t: y + ch, b: y + ch + lh }]);
+        parts.push([{ l: x - cw / 2, r: x + cw / 2 + 12, t: y - top, b: y + ch }, { l: x - lw, r: x + lw, t: y + ch, b: y + ch + lh }]);
       }
       let ok = parts.every(p => !p.some(r => hit(r, mid, 2)));
       for (let i = 0; ok && i < n; i++) for (let j = i + 1; ok && j < n; j++)

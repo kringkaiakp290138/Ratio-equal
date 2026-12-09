@@ -85,7 +85,7 @@
     function ptsHTML(pts) {
       if (pts === undefined || pts === null) return '';
       const cls = pts > 0 ? 'pos' : pts < 0 ? 'neg' : 'zero';
-      return `<span class="cpt ${cls}">${pts > 0 ? '+' : ''}${pts}</span>`;
+      return `<span class="cpt ${cls}">${pts > 0 ? '+' : ''}${pts}<small>แต้ม</small></span>`;
     }
     // HTML ของการ์ด 1 ใบ (ขนาดกำหนดด้วยตัวแปร CSS --cw)  pts = แต้มบนการ์ด (ไม่ส่ง = ไม่แสดง)
     function cardHTML(id, cls, pts) {
