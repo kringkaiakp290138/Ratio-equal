@@ -394,6 +394,7 @@
     guestName = n; try { localStorage.setItem('er_guest', n); } catch (e) { }
     return true;
   }
+  function pilesOptions(sel) { let h = ''; for (let v = E.PILES_MIN; v <= E.PILES; v++) h += `<option value="${v}" ${v === sel ? 'selected' : ''}>${v} ใบ${v === E.PILES_DEF ? ' (ค่าเริ่มต้น)' : ''}</option>`; return h; }
   function collectOptions(sel) { let h = ''; for (let v = E.COLLECT_MIN; v <= E.COLLECT_MAX; v++) h += `<option value="${v}" ${v === sel ? 'selected' : ''}>ครบ ${v} ใบ${v === E.COLLECT ? ' (ค่าเริ่มต้น)' : ''}</option>`; return h; }
   function timerOptions(sel) { return TIMERS.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join(''); }
 
@@ -431,11 +432,12 @@
       <label>จำนวนบอท</label><select id="soBots">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} ตัว (เล่น ${n + 1} คน)</option>`).join('')}</select>
       <label>ระดับบอท</label><select id="soLv"><option value="easy">ง่าย</option><option value="medium" selected>ปานกลาง</option><option value="hard">ยาก</option></select>
       <label>จับเวลาต่อตา</label><select id="soTm">${timerOptions(30)}</select>
+      <label>จำนวนการ์ดหงายกลางวง</label><select id="soPiles">${pilesOptions(E.PILES_DEF)}</select>
       <label>เก็บกองได้เมื่อการ์ดในกอง</label><select id="soCol">${collectOptions(E.COLLECT)}</select>
       <label>รูปแบบการเล่น</label><select id="soMode"><option value="single">เกมเดียว</option><option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option></select>
       <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="soGo">▶ เริ่มเกม</button></div>`);
     $('#soGo').onclick = () => {
-      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, collect: +$('#soCol').value, match: $('#soMode').value === 'match' };
+      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, collect: +$('#soCol').value, piles: +$('#soPiles').value, match: $('#soMode').value === 'match' };
       closeModal(); startSolo();
     };
   }
@@ -446,7 +448,7 @@
     G.mode = 'solo'; G.mySeat = 0; resetGameLocal();
     G.soloMatch = c.match ? { id: 'solo' + Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats, results: [] } : null;
     show('sGame');
-    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, collect: c.collect, now: Date.now(), start: 0 })));
+    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, collect: c.collect, piles: c.piles, now: Date.now(), start: 0 })));
   }
   function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; }
 
@@ -629,6 +631,7 @@
     if (host) {
       const tt = (room.settings && room.settings.turnTime) || 0;
       $('#lbTimer').innerHTML = timerOptions(tt);
+      $('#lbPiles').innerHTML = pilesOptions(E.pilesOf(room.settings && room.settings.piles));
       $('#lbCollect').innerHTML = collectOptions(E.collectOf(room.settings && room.settings.collect));
       $('#lbMode').value = room.settings && room.settings.match ? 'match' : 'single';
       $('#lbAddBot').disabled = seats.length >= MAX_SEATS;
@@ -651,10 +654,11 @@
     if (seats.length < 2) return toast('ต้องมีผู้เล่นอย่างน้อย 2 คน', 'bad');
     const tt = +$('#lbTimer').value || 0;
     const col = E.collectOf($('#lbCollect').value);
+    const np = E.pilesOf($('#lbPiles').value);
     const matchOn = $('#lbMode').value === 'match';
-    const game = E.newGame(seats, { turnTime: tt, collect: col, now: Date.now() + serverOffset, start: 0 });
+    const game = E.newGame(seats, { turnTime: tt, collect: col, piles: np, now: Date.now() + serverOffset, start: 0 });
     const match = matchOn ? { id: Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats } : null;
-    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/collect': col, 'settings/match': matchOn })));
+    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/collect': col, 'settings/piles': np, 'settings/match': matchOn })));
   }
   // เกมถัดไปของแมตช์: คนเริ่มเลื่อนไปทางขวา (ตามเข็มนาฬิกา) 1 คน
   async function nextMatchGame(force) {
@@ -663,13 +667,13 @@
     if (G.mode === 'solo') {
       M.results[M.k] = { gid: s.gid, final: s.final, stats: s.stats };
       M.k++;
-      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, collect: G.soloCfg.collect, now: Date.now(), start: M.k })));
+      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, collect: G.soloCfg.collect, piles: G.soloCfg.piles, now: Date.now(), start: M.k })));
       return;
     }
     if (!force) claimHost();
     const seats = arrO(M.seats).map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' }));
     const tt = (room.settings && room.settings.turnTime) || 0;
-    const game = E.newGame(seats, { turnTime: tt, collect: s.collect, now: Date.now() + serverOffset, start: M.k + 1 });
+    const game = E.newGame(seats, { turnTime: tt, collect: s.collect, piles: s.piles.length, now: Date.now() + serverOffset, start: M.k + 1 });
     await G.roomRef.update(JSON.parse(JSON.stringify({
       ['match/results/' + M.k]: { gid: s.gid, final: s.final, stats: s.stats }, 'match/k': M.k + 1, game
     })));
@@ -763,7 +767,7 @@
         popPile = last.pile;
         if (!mine) {
           Snd.card();
-          if (last.collected) toast(`🗂️ ${who} เก็บกองทิศ${E.DIRS[last.pile]} ได้ ${sign(last.csum)} แต้ม`);
+          if (last.collected) toast(`🗂️ ${who} เก็บกองทิศ${E.dirName(last.pile, s.piles.length)} ได้ ${sign(last.csum)} แต้ม`);
           if (last.out) toast(`🎉 ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
         }
       } else if (last.type === 'wrong') {
@@ -828,20 +832,21 @@
         <span class="cnt">${out ? '✅' : '🂠' + s.hands[i].length}</span><span class="osc">⭐${s.score[i].pts - (s.score[i].pen || 0)}</span></div>`;
     }
     $('#gOpps').innerHTML = opp;
-    // กระดาน 8 ทิศ
+    // กระดาน: กองเรียงรอบวงห่างเท่ากัน (4–8 กอง)
     const canDrop = myTurn && G.selected !== null;
     let h = '<div class="ring"></div>';
     s.piles.forEach((p, i) => {
-      const a = (i * 45 - 90) * Math.PI / 180;
+      const np = s.piles.length, dn = E.dirName(i, np);
+      const a = (E.pileAngle(i, np) - 90) * Math.PI / 180;
       const x = 50 + 37 * Math.cos(a), y = 50 + 37 * Math.sin(a);
       if (!p.length) {
-        h += `<div class="pile empty" style="left:${x}%;top:${y}%"><div class="rcard emptyc">ว่าง</div><span class="dir">${E.DIRS[i]}</span></div>`;
+        h += `<div class="pile empty" style="left:${x}%;top:${y}%"><div class="rcard emptyc">ว่าง</div><span class="dir">${dn}</span></div>`;
         return;
       }
       const sum = E.pileSum(s, i);
       h += `<div class="pile ${canDrop ? 'target' : ''} ${p.length === s.collect - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
         ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${s.collect}</span>
-        <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${E.DIRS[i]}</span></div>`;
+        <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${dn}</span></div>`;
     });
     h += `<div class="drawpile"><div class="back">⚖️</div><span>${s.draw.length}</span><small>กองจั่ว</small></div>`;
     $('#gBoard').innerHTML = h;
@@ -1106,7 +1111,7 @@
   function showHow() {
     openModal(`<h2>📖 วิธีเล่น</h2><div class="howto"><ol>
       <li>ผู้เล่นคนแรก (เจ้าของห้อง) แจกการ์ดเริ่มจากตนเอง เวียนตามเข็มนาฬิกา คนละ 5 ใบ</li>
-      <li>หงายการ์ดกลางวง 8 ใบ ตาม 8 ทิศ (ชุดละ 1 ใบ) การ์ดที่เหลือเป็นกองจั่วตรงกลาง</li>
+      <li>หงายการ์ดกลางวง 4–8 ใบตามที่ตั้งไว้ก่อนเริ่มเกม (ค่าเริ่มต้น 4 ใบ) ชุดละ 1 ใบ เกมใช้การ์ดเฉพาะชุดที่หงาย ชุดละ 10 ใบ การ์ดที่เหลือเป็นกองจั่วตรงกลาง</li>
       <li>การ์ดทุกใบมีแต้ม <b>1 ถึง 3</b> ตามความยาก (มุมซ้ายบนของการ์ด): ตัวเลขน้อย 1 แต้ม · ตัวเลขกลาง 2 แต้ม · ตัวเลขมากและการ์ดภาพ 3 แต้ม</li>
       <li>ผลัดกันเล่นตามเข็มนาฬิกา ถึงตาเรา เลือกการ์ด 1 ใบ วางบนกองที่เป็น <b>อัตราส่วนที่เท่ากัน</b></li>
       <li>🗂️ <b>เก็บกอง</b> กองไหนมีการ์ดครบตามจำนวนที่ตั้งไว้ก่อนเริ่มเกม (3–8 ใบ ค่าเริ่มต้น 6 ใบ ดูได้จากตัวเลขใต้กอง เช่น 5/6) คนที่ลงใบสุดท้ายได้เก็บกอง ได้แต้มรวมทั้งกอง แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
@@ -1114,7 +1119,7 @@
       <li>❌ วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
       <li>มีคนลงหมดมือ → เล่นต่อจนครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม</li>
       <li>🧮 <b>แต้มรวม</b> = แต้มกองที่เก็บได้ + หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง − แต้มโทษ · แต้มเท่ากัน เก็บกองได้มากกว่าชนะ</li>
-      <li>🔀 อัตราส่วนทั้ง 8 ชุดและภาพบนการ์ด สุ่มใหม่ทุกเกม ต้องคิดทุกครั้ง จำไม่ได้</li>
+      <li>🔀 อัตราส่วนของทุกชุดและภาพบนการ์ด สุ่มใหม่ทุกเกม ต้องคิดทุกครั้ง จำไม่ได้</li>
       <li>🏆 <b>โหมดแมตช์</b> (เลือกได้ทั้งเล่นเดี่ยวและในห้อง): เล่นเท่าจำนวนผู้เล่น ทุกคนได้เป็นคนเริ่มคนละครั้ง รวมแต้มทุกเกมหาผู้ชนะ</li>
       <li>การ์ดภาพ: นับจำนวนสิ่งของซ้ายและขวา เช่น 🍎🍎 : 🍊🍊🍊 คือ 2 : 3</li></ol>
       <p>💡 <b>เคล็ดลับ</b> ทำให้เป็นอย่างต่ำก่อน หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</p>
@@ -1186,7 +1191,7 @@
     const ST = { open: 'รับสมัคร', running: 'กำลังแข่ง', done: 'จบแล้ว' };
     $('#tTitle').innerHTML = `<div class="ttl">🏟️ ${esc(T.name || 'ทัวร์นาเมนต์')}</div>
       <div class="mut" style="font-size:.9rem">รหัส ${esc(TOUR.tid)} · ${TR.TYPE_TH[T.type] || ''} · <span class="ttag ${T.status === 'running' ? 'live' : T.status === 'done' ? 'done' : 'wait'}">${ST[T.status] || ''}</span></div>
-      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
+      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · การ์ดหงาย ${E.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
     let me = '';
     if (T.status === 'open') {
       me += `<div class="tbox"><b>ผู้สมัคร ${n}/${T.cap} คน</b> <span class="mut" style="font-size:.85rem">ครบแล้วระบบจัดตารางให้เอง รอบแรกเริ่มหลังครบ ${Math.round(TR.FIRST_MS / 1000)} วินาที</span>`;
@@ -1271,6 +1276,7 @@
   $('#lbShare').onclick = shareLink;
   $('#lbCopy').onclick = copyLink;
   $('#lbTimer').onchange = () => { if (G.roomRef) G.roomRef.child('settings/turnTime').set(+$('#lbTimer').value || 0); };
+  $('#lbPiles').onchange = () => { if (G.roomRef) G.roomRef.child('settings/piles').set(E.pilesOf($('#lbPiles').value)); };
   $('#lbCollect').onchange = () => { if (G.roomRef) G.roomRef.child('settings/collect').set(E.collectOf($('#lbCollect').value)); };
   $('#gSound').textContent = Snd.on ? '🔊' : '🔇';
   $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').textContent = Snd.on ? '🔊' : '🔇'; };

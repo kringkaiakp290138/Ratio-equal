@@ -1,6 +1,6 @@
 /* =========================================================
    กลไกเกม (ใช้ร่วมกันทั้งโหมดเดี่ยวและออนไลน์) — กติกา "เก็บกอง"
-   - แจกคนละ 5 ใบ, หงายกลางวง 8 ทิศ ชุดละ 1 ใบ
+   - แจกคนละ 5 ใบ, หงายกลางวง 4–8 ใบตามที่ตั้งก่อนเริ่มเกม (ค่าเริ่มต้น 4) ชุดละ 1 ใบ ใช้การ์ดเฉพาะชุดที่หงาย
    - การ์ดมีแต้ม 1 ถึง 3 ตามความยาก (คงที่): ตัวเลขคูณ 1–2 = 1 แต้ม, คูณ 3–5 = 2 แต้ม, คูณ 6–10 และการ์ดภาพ = 3 แต้ม
    - กองครบตามจำนวนที่ตั้งก่อนเริ่มเกม (3–8 ใบ ค่าเริ่มต้น 6) → คนลงใบสุดท้ายเก็บกอง ได้แต้มรวมทั้งกอง แล้วเปิดใบใหม่จากกองจั่ว
    - ไม่มีใบเท่ากัน → กด "จั่ว" เอง จั่วจนเจอแล้วต้องลงใบนั้นทันที
@@ -9,13 +9,17 @@
    - จบเกม: หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง
    - แต้มเท่ากัน → เก็บกองได้มากกว่าชนะ → ยังเท่าอีก = อันดับร่วม
    - วางผิด / กดจั่วทั้งที่มีใบลงได้ / หมดเวลา / ถูกข้ามตา → หัก 1 แต้ม
-   - อัตราส่วน 8 ชุดและคู่ภาพ สุ่มใหม่ทุกเกม · คนเริ่ม (start) หมุนได้ในโหมดแมตช์
+   - อัตราส่วนของแต่ละชุดและคู่ภาพ สุ่มใหม่ทุกเกม · คนเริ่ม (start) หมุนได้ในโหมดแมตช์
    ========================================================= */
 (function (g) {
   'use strict';
   const C = g.RatioCards;
   const HAND = 5;
-  const PILES = 8;
+  const PILES = 8, PILES_MIN = 4, PILES_DEF = 4;
+  const pilesOf = v => { v = Math.round(+v); return v >= PILES_MIN && v <= PILES ? v : PILES_DEF; };
+  // ตำแหน่งกองบนกระดาน: เรียงห่างเท่ากันรอบวง เริ่มจากทิศเหนือ ชื่อทิศ = ทิศที่ใกล้ที่สุดใน 8 ทิศ
+  const pileAngle = (i, n) => i * 360 / n;
+  const dirName = (i, n) => DIRS[Math.round(pileAngle(i, n) / 45) % 8];
   const COLLECT = 6, COLLECT_MIN = 3, COLLECT_MAX = 8;
   const collectOf = v => { v = Math.round(+v); return v >= COLLECT_MIN && v <= COLLECT_MAX ? v : COLLECT; };
   const OUT_BONUS = 3;
@@ -46,11 +50,12 @@
     s.seats = arr(s.seats).map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' }));
     const n = s.seats.length;
     s.hands = Array.from({ length: n }, (_, i) => arr(s.hands && s.hands[i]));
-    s.piles = Array.from({ length: PILES }, (_, i) => arr(s.piles && s.piles[i]));
+    s.bases = arr(s.bases).map(b => arr(b));
+    const np = s.bases.length || PILES;
+    s.piles = Array.from({ length: np }, (_, i) => arr(s.piles && s.piles[i]));
     s.draw = arr(s.draw);
     const p = s.pts || {};
     s.pts = Array.from({ length: C.TOTAL }, (_, i) => +(p[i] || 0));
-    s.bases = arr(s.bases).map(b => arr(b));
     s.pics = arr(s.pics).map(b => arr(b).map(Number));
     s.start = s.start || 0;
     s.out = arr(s.out);
@@ -74,12 +79,15 @@
     const now = opts.now || Date.now();
     const pts = [];
     for (let id = 0; id < C.TOTAL; id++) pts[id] = PTS_BY_INDEX[id % 10];
-    const setup = opts.bases ? { bases: opts.bases, pics: opts.pics || [] } : C.randomSetup();
+    let setup = opts.bases ? { bases: opts.bases, pics: opts.pics || [] } : C.randomSetup();
+    if (!opts.bases) { const np = pilesOf(opts.piles); setup = { bases: setup.bases.slice(0, np), pics: setup.pics.slice(0, np * 2) }; }
+    const nSets = setup.bases.length;
     const n = seats.length;
     const start = ((opts.start || 0) % n + n) % n;
-    const piles = shuffle([0, 1, 2, 3, 4, 5, 6, 7]).map(set => [set * 10 + rnd(10)]);
+    const piles = shuffle([...Array(nSets).keys()]).map(set => [set * 10 + rnd(10)]);
     const used = new Set(piles.map(p => p[0]));
-    const pile = shuffle([...Array(C.TOTAL).keys()].filter(i => !used.has(i)));
+    // ใช้เฉพาะการ์ดของชุดที่หงายอยู่กลางวง
+    const pile = shuffle([...Array(nSets * 10).keys()].filter(i => !used.has(i)));
     const hands = seats.map(() => []);
     // แจกเริ่มจากคนเริ่ม (ผู้แจก) เวียนตามเข็มนาฬิกา
     for (let r = 0; r < HAND; r++) for (let k = 0; k < n; k++) hands[(start + k) % n].push(pile.pop());
@@ -151,7 +159,7 @@
     const hi = hand.indexOf(card);
     if (hi < 0) return { error: 'ไม่มีการ์ดใบนี้ในมือ' };
     if (s.mustPlay >= 0 && card !== s.mustPlay) return { error: 'ต้องลงใบที่จั่วได้ก่อน' };
-    if (!(pile >= 0 && pile < PILES)) return { error: 'ไม่พบกองการ์ดนี้' };
+    if (!(pile >= 0 && pile < s.piles.length)) return { error: 'ไม่พบกองการ์ดนี้' };
     if (!s.piles[pile].length) return { error: 'ทิศนี้ว่างแล้ว' };
     const D = deck(s);
     const top = topOf(s, pile);
@@ -279,7 +287,7 @@
   }
 
   g.RatioEngine = {
-    HAND, PILES, COLLECT, COLLECT_MIN, COLLECT_MAX, collectOf, OUT_BONUS, PENALTY, DIRS, FAST_MS,
+    HAND, PILES, PILES_MIN, PILES_DEF, pilesOf, pileAngle, dirName, COLLECT, COLLECT_MIN, COLLECT_MAX, collectOf, OUT_BONUS, PENALTY, DIRS, FAST_MS,
     deck, normalize, newGame, play, claimNone, timeout, skip, botMove, botDelay, moves, pileSum, topOf, shuffle
   };
 })(typeof window !== 'undefined' ? window : globalThis);

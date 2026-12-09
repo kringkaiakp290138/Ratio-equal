@@ -283,7 +283,7 @@
   $('#tfCreate').onclick = async () => {
     const name = $('#tfName').value.trim() || 'ทัวร์นาเมนต์';
     const cap = Math.max(2, Math.min(60, parseInt($('#tfCap').value, 10) || 0));
-    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, collect: +$('#tfCollect').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, status: 'open', createdAt: Date.now() };
+    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, collect: +$('#tfCollect').value, piles: +$('#tfPiles').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, status: 'open', createdAt: Date.now() };
     try {
       for (let i = 0; i < 10; i++) {
         const tid = String(100000 + Math.floor(Math.random() * 900000));
@@ -330,7 +330,7 @@
         <div class="mut" style="font-size:.85rem;word-break:break-all">${esc(link)}</div>
         <div class="tools" style="margin-top:8px"><button class="btn sec sm" id="tdCopy">📋 คัดลอกลิงก์</button>
         ${T.status === 'open' ? `<button class="btn sm" id="tdStart" ${ps.length < 2 ? 'disabled' : ''}>▶ เริ่มแข่งเลยด้วยผู้สมัคร ${ps.length} คน</button>` : ''}</div>
-        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'} · เก็บกองเมื่อครบ ${window.RatioEngine.collectOf(T.collect)} ใบ</div>
+        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'} · การ์ดหงาย ${window.RatioEngine.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${window.RatioEngine.collectOf(T.collect)} ใบ</div>
       </div></div>
       <h3>ผู้สมัคร ${ps.length}/${T.cap} คน</h3>
       <div class="setcards" style="margin-bottom:10px">${ps.map(p => `<span class="pool">${esc(p.name)} <span class="mut" style="font-size:.8rem">${esc(p.cls || '')}</span>${T.status === 'open' ? ` <button class="btn gh sm" data-kick="${esc(p.k)}">✕</button>` : ''}</span>`).join('') || '<span class="mut">ยังไม่มีผู้สมัคร</span>'}</div>`;

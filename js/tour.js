@@ -159,10 +159,10 @@
     const members = {};
     seats.forEach((x, i) => { members[x.id] = { name: x.name, joinedAt: now + i, online: false, lv: 0 }; });
     const league = T.type === 'league';
-    const game = E.newGame(seats, { turnTime: T.turnTime || 0, collect: T.collect, now, start: league ? 0 : rnd(seats.length) });
+    const game = E.newGame(seats, { turnTime: T.turnTime || 0, collect: T.collect, piles: T.piles, now, start: league ? 0 : rnd(seats.length) });
     return clone({
       host: seats[0].id, createdAt: now, status: 'playing', members,
-      settings: { turnTime: T.turnTime || 0, collect: E.collectOf(T.collect), match: league },
+      settings: { turnTime: T.turnTime || 0, collect: E.collectOf(T.collect), piles: E.pilesOf(T.piles), match: league },
       tour: { tid, r: ri, m: mi, name: T.name || '' },
       match: league ? { id: 'T' + tid + '_' + ri + '_' + mi + '_' + now.toString(36), n: 2, k: 0, seats } : null,
       game
