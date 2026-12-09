@@ -262,33 +262,35 @@
   const gameUrl = () => location.href.replace(/admin\.html.*$/, '');
   function tfHint() {
     const knock = $('#tfType').value === 'knock';
+    const nb = TR.botsNeeded($('#tfType').value, +$('#tfCap').value || 0, +$('#tfGroup').value), lvb = TR.LV_TH[$('#tfBot').value];
+    const botTxt = nb ? ` · เติมบอท${lvb} ${nb} ตัว (ถ้าเริ่มก่อนครบ ระบบคำนวณจำนวนบอทใหม่ตามผู้สมัครจริง)` : '';
     $$('.knockOnly').forEach(x => { x.style.display = knock ? '' : 'none'; });
     const n = +$('#tfCap').value || 0;
     if (knock) {
       const gs = +$('#tfGroup').value, adv = +$('#tfAdv').value;
-      let left = n, rounds = 0, desc = [];
+      let left = n + nb, rounds = 0, desc = [];
       while (left > 1 && rounds < 10) {
         if (left <= gs) { desc.push(`รอบชิง ${left} คน`); rounds++; break; }
         const sizes = TR.groupSizes(left, gs);
         desc.push(`${sizes.length} กลุ่ม (${sizes.join('+')})`);
         left = sizes.reduce((a, z) => a + Math.max(1, Math.min(adv, z - 1)), 0); rounds++;
       }
-      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${desc.join(' → ')} · ${rounds} รอบ ทุกกลุ่มในรอบเดียวกันแข่งพร้อมกัน` : '';
+      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${desc.join(' → ')} · ${rounds} รอบ ทุกกลุ่มในรอบเดียวกันแข่งพร้อมกัน${botTxt}` : '';
     } else if ($('#tfType').value === 'bracket') {
       let P = 1; while (P < n) P *= 2;
-      const rounds = Math.round(Math.log2(P)), byes = P - n;
-      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${rounds} รอบ (คู่ละ 2 เกม)${byes ? ` · รอบแรกมี ${byes} คนได้บาย ผ่านเข้ารอบถัดไปเลย` : ''}${n >= 4 ? ' · รอบสุดท้ายแข่งชิงชนะเลิศและชิงที่ 3 พร้อมกัน' : ''}` : '';
+      const rounds = Math.round(Math.log2(P));
+      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${rounds} รอบ (คู่ละ 2 เกม)${P >= 4 ? ' · รอบสุดท้ายแข่งชิงชนะเลิศและชิงที่ 3 พร้อมกัน' : ''}${botTxt}${nb ? ' · บอทไม่เจอกันเองในรอบแรก' : ''}` : '';
     } else {
-      const days = n % 2 ? n : n - 1;
-      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${days} นัด นัดละ ${Math.floor(n / 2)} คู่พร้อมกัน (คู่ละ 2 เกม) รวม ${n * (n - 1) / 2} คู่${n % 2 ? ' · จำนวนคี่ มีคนพักนัดละ 1 คน' : ''}` : '';
+      const m = n + nb, days = m - 1;
+      $('#tfHint').textContent = n >= 2 ? `ประมาณการ: ${days} นัด นัดละ ${m / 2} คู่พร้อมกัน (คู่ละ 2 เกม) รวม ${m * (m - 1) / 2} คู่${botTxt}` : '';
     }
   }
-  ['#tfType', '#tfCap', '#tfGroup', '#tfAdv'].forEach(id => { $(id).oninput = tfHint; $(id).onchange = tfHint; });
+  ['#tfType', '#tfCap', '#tfGroup', '#tfAdv', '#tfBot'].forEach(id => { $(id).oninput = tfHint; $(id).onchange = tfHint; });
   tfHint();
   $('#tfCreate').onclick = async () => {
     const name = $('#tfName').value.trim() || 'ทัวร์นาเมนต์';
     const cap = Math.max(2, Math.min(60, parseInt($('#tfCap').value, 10) || 0));
-    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, collect: +$('#tfCollect').value, piles: +$('#tfPiles').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, status: 'open', createdAt: Date.now() };
+    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, collect: +$('#tfCollect').value, piles: +$('#tfPiles').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, botLevel: $('#tfBot').value, status: 'open', createdAt: Date.now() };
     try {
       for (let i = 0; i < 10; i++) {
         const tid = String(100000 + Math.floor(Math.random() * 900000));
@@ -335,7 +337,7 @@
         <div class="mut" style="font-size:.85rem;word-break:break-all">${esc(link)}</div>
         <div class="tools" style="margin-top:8px"><button class="btn sec sm" id="tdCopy">${I('copy')} คัดลอกลิงก์</button>
         ${T.status === 'open' ? `<button class="btn sm" id="tdStart" ${ps.length < 2 ? 'disabled' : ''}>${I('play')} เริ่มแข่งเลยด้วยผู้สมัคร ${ps.length} คน</button>` : ''}</div>
-        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : T.type === 'bracket' ? 'แพ้คัดออก คู่ละ 2 เกมสลับคนเริ่ม รวมแต้ม ผู้ชนะเข้ารอบ · มีชิงที่ 3' : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'} · การ์ดหงาย ${window.RatioEngine.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${window.RatioEngine.collectOf(T.collect)} ใบ</div>
+        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : T.type === 'bracket' ? 'แพ้คัดออก คู่ละ 2 เกมสลับคนเริ่ม รวมแต้ม ผู้ชนะเข้ารอบ · มีชิงที่ 3' : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · บอทเติมที่ระดับ${TR.LV_TH[T.botLevel] || TR.LV_TH.medium} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'} · การ์ดหงาย ${window.RatioEngine.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${window.RatioEngine.collectOf(T.collect)} ใบ</div>
       </div></div>
       <h3>ผู้สมัคร ${ps.length}/${T.cap} คน</h3>
       <div class="setcards" style="margin-bottom:10px">${ps.map(p => `<span class="pool">${esc(p.name)} <span class="mut" style="font-size:.8rem">${esc(p.cls || '')}</span>${T.status === 'open' ? ` <button class="btn gh sm" data-kick="${esc(p.k)}" title="เอาออก" aria-label="เอาออก">${I('close')}</button>` : ''}</span>`).join('') || '<span class="mut">ยังไม่มีผู้สมัคร</span>'}</div>`;

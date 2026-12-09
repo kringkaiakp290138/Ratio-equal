@@ -6,6 +6,8 @@
    แบบ bracket: แพ้คัดออก 1 ต่อ 1 คู่ละ 2 เกมสลับคนเริ่ม รวมแต้ม ผู้ชนะเข้ารอบถัดไป
                จำนวนไม่ลงตัว 2, 4, 8, 16… ให้บาย (ผ่านเลย) ในรอบแรก · รอบสุดท้ายมีคู่ชิงชนะเลิศและคู่ชิงที่ 3
                ชนะ 3 เสมอ 1 แพ้ 0 · เท่ากันดูผลต่างแต้มเกม แล้วแต้มเกมที่ทำได้
+   เติมบอท (ระดับตามที่ครูเลือก) ตอนเริ่ม: ลีกจำนวนคี่ +1 · แพ้คัดออกให้ครบ 2, 4, 8, 16… · แบ่งกลุ่มให้ทุกกลุ่มรอบแรกเต็ม
+   คู่/โต๊ะที่มีแต่บอท ระบบจำลองผลให้ทันที ไม่ต้องสร้างห้อง
    ทุกคู่/ทุกโต๊ะในรอบเดียวกันแข่งพร้อมกัน · รอบจบแล้วพัก 30 วินาที เริ่มรอบถัดไปเอง
    ไม่มีเซิร์ฟเวอร์: ทุกเครื่องที่เปิดหน้าทัวร์ (ครูและผู้แข่ง) ช่วยกันเดินระบบด้วย transaction
    ========================================================= */
@@ -82,8 +84,58 @@
     };
   }
 
-  // แพ้คัดออก รอบแรก: เติมบายให้เหลือ 2, 4, 8, … คนในรอบถัดไป (คนได้บายกระจายอยู่คนละสาย)
-  function bracketFirst(keys, startAt) {
+  /* ---------- บอทเติมที่ ---------- */
+  const LV_TH = { easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก' };
+  const isBot = (T, k) => !!(T.players[k] && T.players[k].bot);
+  // จำนวนบอทที่ต้องเติมตามรูปแบบ (N = ผู้เล่นจริง)
+  function botsNeeded(type, N, groupSize) {
+    if (N < 2) return 0;
+    if (type === 'league') return N % 2;
+    if (type === 'bracket') { let P = 1; while (P < N) P *= 2; return P - N; }
+    const gs = Math.max(2, +groupSize || 4);
+    return N <= gs ? (gs - N) : (gs - N % gs) % gs;
+  }
+  function addBots(T, n, now) {
+    const lv = LV_TH[T.botLevel] ? T.botLevel : 'medium', keys = [];
+    for (let i = 1; i <= n; i++) {
+      const k = 'bot' + i;
+      T.players[k] = { name: `บอท ${i} (${LV_TH[lv]})`, cls: 'บอท', uid: k, bot: true, level: lv, joinedAt: now + i };
+      keys.push(k);
+    }
+    return keys;
+  }
+  // จำลองผลคู่/โต๊ะที่มีแต่บอท (เล่นจนจบจริงด้วยตัวเกม ไม่ต้องสร้างห้อง)
+  function simMatch(T, m) {
+    const seats = m.seats.map(k => ({ id: T.players[k].uid, name: T.players[k].name, bot: true, level: T.players[k].level || 'medium' }));
+    const n = seats.length, games = (T.type === 'league' || T.type === 'bracket') ? 2 : 1;
+    const tot = Array(n).fill(0), piles = Array(n).fill(0), wrong = Array(n).fill(0);
+    for (let g = 0; g < games; g++) {
+      let st = E.normalize(E.newGame(seats, { turnTime: 0, collect: T.collect, piles: T.piles, now: 0, start: games > 1 ? g : rnd(n) }));
+      let guard = 0;
+      while (st.phase === 'playing' && guard++ < 5000) {
+        const mv = E.botMove(st, st.turn, seats[st.turn].level);
+        const r = mv && mv.card != null ? E.play(st, st.turn, mv.card, mv.pile, 0) : E.claimNone(st, st.turn, 0);
+        if (!r || r.error || !r.state) break;
+        st = E.normalize(r.state);
+      }
+      (st.final || []).forEach((f, i) => { tot[i] += (f && f.total) || 0; piles[i] += (f && f.piles) || 0; });
+      st.stats.forEach((x, i) => { wrong[i] += x.wrong || 0; });
+    }
+    const keys = m.seats.slice(), tie = keys.map(() => Math.random());
+    const order = keys.map((_, i) => i).sort((a, b) => tot[b] - tot[a] || piles[b] - piles[a] || wrong[a] - wrong[b] || tie[a] - tie[b]);
+    return { keys, totals: tot, piles, wrong, order: order.map(i => keys[i]), sim: true };
+  }
+
+  // แพ้คัดออก รอบแรก: บอทที่เติมมาจับคู่กับผู้เล่นจริงเสมอ (บอทไม่เจอกันเองในรอบแรก)
+  // ถ้าไม่มีบอทเติมและจำนวนไม่ลงตัว จะใช้บายแทน (กันไว้กรณีข้อมูลเก่า)
+  function bracketFirst(keys, startAt, bots) {
+    if (bots && bots.length) {
+      const hs = shuffle(keys.slice()), pairs = [];
+      bots.forEach((b, i) => pairs.push(shuffle([hs[i], b])));
+      for (let i = bots.length; i < hs.length; i += 2) pairs.push([hs[i], hs[i + 1]]);
+      const matches = shuffle(pairs).map(p => ({ seats: p }));
+      return { i: 0, status: 'pending', startAt, final: matches.length === 1, matches };
+    }
     const ks = shuffle(keys.slice()), N = ks.length;
     let P = 1; while (P < N) P *= 2;
     const byes = P - N, slots = P / 2, matches = [];
@@ -117,15 +169,16 @@
 
   // เริ่มทัวร์ (ผู้สมัครครบ หรือครูกดเริ่ม)
   function start(T, now) {
-    const keys = Object.keys(T.players);
+    const keys = Object.keys(T.players).filter(k => !isBot(T, k));
     if (keys.length < 2) return null;
     T.status = 'running'; T.current = 0; T.startedAt = now;
+    const bots = addBots(T, botsNeeded(T.type, keys.length, T.groupSize), now);
     if (T.type === 'bracket') {
-      T.rounds = [bracketFirst(keys, now + FIRST_MS)];
+      T.rounds = [bracketFirst(keys, now + FIRST_MS, bots)];
     } else if (T.type === 'league') {
-      T.rounds = circle(keys).map((r, i) => ({ i, status: 'pending', startAt: i === 0 ? now + FIRST_MS : 0, rest: r.rest, matches: r.pairs.map(p => ({ seats: p })) }));
+      T.rounds = circle(keys.concat(bots)).map((r, i) => ({ i, status: 'pending', startAt: i === 0 ? now + FIRST_MS : 0, rest: r.rest, matches: r.pairs.map(p => ({ seats: p })) }));
     } else {
-      T.rounds = [knockRound(keys, T, 0, now + FIRST_MS)];
+      T.rounds = [knockRound(keys.concat(bots), T, 0, now + FIRST_MS)];
     }
     return T;
   }
@@ -204,13 +257,14 @@
 
   /* ---------- ห้องแข่งของแต่ละคู่/โต๊ะ ---------- */
   function roomFor(T, tid, ri, mi, m, now) {
-    const seats = m.seats.map(k => ({ id: T.players[k].uid, name: T.players[k].name, bot: false, level: '' }));
+    const seats = m.seats.map(k => { const p = T.players[k]; return { id: p.uid, name: p.name, bot: !!p.bot, level: p.bot ? (p.level || 'medium') : '' }; });
     const members = {};
-    seats.forEach((x, i) => { members[x.id] = { name: x.name, joinedAt: now + i, online: false, lv: 0 }; });
+    seats.forEach((x, i) => { if (!x.bot) members[x.id] = { name: x.name, joinedAt: now + i, online: false, lv: 0 }; });
+    const host = (seats.find(x => !x.bot) || seats[0]).id;
     const league = T.type === 'league' || T.type === 'bracket';   // คู่ละ 2 เกม สลับคนเริ่ม
     const game = E.newGame(seats, { turnTime: T.turnTime || 0, collect: T.collect, piles: T.piles, now, start: league ? 0 : rnd(seats.length) });
     return clone({
-      host: seats[0].id, createdAt: now, status: 'playing', members,
+      host, createdAt: now, status: 'playing', members,
       settings: { turnTime: T.turnTime || 0, collect: E.collectOf(T.collect), piles: E.pilesOf(T.piles), match: league },
       tour: { tid, r: ri, m: mi, name: T.name || '' },
       match: league ? { id: 'T' + tid + '_' + ri + '_' + mi + '_' + now.toString(36), n: 2, k: 0, seats } : null,
@@ -248,15 +302,17 @@
       });
       if (!claim.committed) return;
       const T = normalize(claim.snapshot.val());
-      const codes = [];
+      const codes = [], sims = [];
       for (let mi = 0; mi < T.rounds[ri].matches.length; mi++) {
         const m = T.rounds[ri].matches[mi];
-        codes.push(m.result ? '' : (m.room || await createRoom(db, roomFor(T, tid, ri, mi, m, now))));
+        const allBots = !m.result && m.seats.every(k => isBot(T, k));
+        sims.push(allBots ? simMatch(T, m) : null);
+        codes.push(m.result || allBots ? '' : (m.room || await createRoom(db, roomFor(T, tid, ri, mi, m, now))));
       }
       await ref.transaction(cur => {
         if (!cur) return; const X = normalize(cur); const r = X.rounds[ri];
         if (!r || r.lock !== me) return;
-        r.matches.forEach((m, mi) => { if (codes[mi]) m.room = codes[mi]; });
+        r.matches.forEach((m, mi) => { if (codes[mi]) m.room = codes[mi]; if (sims[mi] && !m.result) m.result = sims[mi]; });
         r.status = 'live'; r.liveAt = now; delete r.lock;
         return clone(X);
       });
@@ -364,5 +420,5 @@
     return h;
   }
 
-  g.RatioTour = { FIRST_MS, BREAK_MS, NEXT_GAME_MS, TYPE_TH, normalize, start, tick, table, roomResult, afterRound, groupSizes, makeGroups, circle, knockRound, bracketFirst, bracketNext, myLiveMatch, html, playerCount, roomFor };
+  g.RatioTour = { FIRST_MS, BREAK_MS, NEXT_GAME_MS, TYPE_TH, normalize, start, tick, table, roomResult, afterRound, groupSizes, makeGroups, circle, knockRound, bracketFirst, bracketNext, botsNeeded, simMatch, LV_TH, myLiveMatch, html, playerCount, roomFor };
 })(typeof window !== 'undefined' ? window : globalThis);
