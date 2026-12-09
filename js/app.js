@@ -377,7 +377,7 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
   }
   function confetti() {
-    const cols = ['#e8173d', '#ffffff', '#ff4d63', '#8b8b93', '#111114'];
+    const cols = ['#ff7a1a', '#ffc85a', '#fbf3e8', '#ff5f14', '#4fdc8f'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
@@ -977,13 +977,13 @@
       floatText('+10 XP' + (res.fast ? ' ' + I('bolt') + '+5' : ''), cx, cy);
       toast(I('check') + ' ' + D().explainOk(card, res.top), 'ok');
       if (res.collect) {
-        setTimeout(() => floatText(`${I('layers')} เก็บกอง ${sign(res.collect.sum)} แต้ม`, cx, cy + 40, res.collect.sum >= 0 ? '#ffffff' : '#ff4d63'), 300);
+        setTimeout(() => floatText(`${I('layers')} เก็บกอง ${sign(res.collect.sum)} แต้ม`, cx, cy + 40, res.collect.sum >= 0 ? '#ffc85a' : '#ff5a52'), 300);
         toast(`${I('layers')} เก็บกองได้ ${sign(res.collect.sum)} แต้ม (${res.collect.cards.map(c => sign(G.state.pts[c])).join(' ')})`, 'ok');
-      } else if (res.streak >= 3) setTimeout(() => floatText(`${I('fire')} ถูกติดกัน ${res.streak}!`, cx, cy + 40, '#ff2d4a'), 250);
+      } else if (res.streak >= 3) setTimeout(() => floatText(`${I('fire')} ถูกติดกัน ${res.streak}!`, cx, cy + 40, '#ff7a1a'), 250);
       if (res.out) { Snd.win(); confetti(); toast(I('flag') + ' ลงหมดมือแล้ว +3 แต้ม! รอเพื่อนเล่นจนครบรอบ', 'ok'); }
     } else {
       Snd.bad();
-      floatText(I('wrong') + ' -1 แต้ม', cx, cy, '#ff4d63');
+      floatText(I('wrong') + ' -1 แต้ม', cx, cy, '#ff5a52');
       logMistake(card, res.top, res.mistake);
       showExplain(card, res);
     }
