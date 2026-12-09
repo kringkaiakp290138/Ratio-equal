@@ -12,6 +12,9 @@
   const TIMERS = [[0, 'ไม่จับเวลา'], [15, '15 วินาที'], [20, '20 วินาที'], [30, '30 วินาที'], [45, '45 วินาที'], [60, '60 วินาที']];
   const MAX_SEATS = 6;
   const I = n => `<i class="ico i-${n}"></i>`;   // ไอคอนเส้นแบน (css/icons.css)
+  // ข้อความที่ต้อง escape แต่มีไอคอน: เขียน {bolt} {fire} ในข้อความ แล้วแปลงเป็นไอคอนหลัง escape
+  // (รองรับข้อมูลเก่าที่เก็บไว้ในเครื่องซึ่งมีแท็ก <i class="ico i-…"></i> ติดมาด้วย)
+  const icoText = t => esc(String(t).replace(/<i class="ico i-([a-z]+)"><\/i>/g, '{$1}')).replace(/\{([a-z]+)\}/g, (m, n) => /^(bolt|fire)$/.test(n) ? I(n) : m);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ---------------- Firebase ---------------- */
@@ -302,8 +305,8 @@
     }
     const parts = [
       ['ลงถูก ' + st.correct + ' ใบ × 10', st.correct * 10],
-      ['ลงเร็ว ' + I('bolt') + ' ' + st.fast + ' ครั้ง × 5', st.fast * 5],
-      ['ถูกติดกันสูงสุด ' + I('fire') + ' ' + st.best + ' ครั้ง', st.best >= 3 ? st.best * 2 : 0],
+      ['ลงเร็ว {bolt} ' + st.fast + ' ครั้ง × 5', st.fast * 5],          // {ชื่อ} = ไอคอน (แปลงตอนแสดงผล)
+      ['ถูกติดกันสูงสุด {fire} ' + st.best + ' ครั้ง', st.best >= 3 ? st.best * 2 : 0],
       [(M ? 'โบนัสอันดับแมตช์ที่ ' : 'โบนัสอันดับที่ ') + rank, rank === 1 ? 50 : rank === 2 ? 30 : rank === 3 ? 20 : 10]
     ];
     const base = parts.reduce((a, b) => a + b[1], 0);
@@ -1092,8 +1095,8 @@
     if (!aw) return '';
     if (aw.guest) return `<div class="xpsum"><b>${I('user')} ผู้เยี่ยมชมไม่ได้รับ XP และเหรียญ</b><div class="mut" style="font-size:.9rem">สมัครสมาชิกหรือเข้าสู่ระบบด้วยชื่อผู้เล่นและรหัสผ่าน เพื่อสะสม XP</div></div>`;
     return `<div class="xpsum"><div class="big">+${aw.xp} XP</div>
-      ${aw.parts.filter(p => p[1] > 0).map(p => `<div class="ln"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
-      ${(aw.notes || []).map(t => `<div class="ln"><span>${esc(t)}</span></div>`).join('')}
+      ${aw.parts.filter(p => p[1] > 0).map(p => `<div class="ln"><span>${icoText(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
+      ${(aw.notes || []).map(t => `<div class="ln"><span>${icoText(t)}</span></div>`).join('')}
       ${aw.levelUp ? `<div class="lvup" style="margin-top:6px;font-weight:700">${I('up')} เลเวลอัป! ตอนนี้เลเวล ${aw.levelUp}</div>` : ''}
       ${aw.badges.length ? `<div style="margin-top:6px">${I('medal')} ได้เหรียญใหม่</div><div class="newb">${aw.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
   }
