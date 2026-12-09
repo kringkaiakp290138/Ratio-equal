@@ -3,6 +3,8 @@
    แบบ knock : แบ่งกลุ่ม (กลุ่มละ groupSize คน เกลี่ยให้ใกล้เคียงกัน) แข่งกลุ่มละ 1 เกม
                อันดับต้น advance คนของแต่ละกลุ่มเข้ารอบ จนเหลือโต๊ะเดียว = รอบชิงชนะเลิศ
    แบบ league: เจอกันทุกคน 1 ครั้ง (1 ต่อ 1) คู่ละ 2 เกมสลับคนเริ่ม รวมแต้ม
+   แบบ bracket: แพ้คัดออก 1 ต่อ 1 คู่ละ 2 เกมสลับคนเริ่ม รวมแต้ม ผู้ชนะเข้ารอบถัดไป
+               จำนวนไม่ลงตัว 2, 4, 8, 16… ให้บาย (ผ่านเลย) ในรอบแรก · รอบสุดท้ายมีคู่ชิงชนะเลิศและคู่ชิงที่ 3
                ชนะ 3 เสมอ 1 แพ้ 0 · เท่ากันดูผลต่างแต้มเกม แล้วแต้มเกมที่ทำได้
    ทุกคู่/ทุกโต๊ะในรอบเดียวกันแข่งพร้อมกัน · รอบจบแล้วพัก 30 วินาที เริ่มรอบถัดไปเอง
    ไม่มีเซิร์ฟเวอร์: ทุกเครื่องที่เปิดหน้าทัวร์ (ครูและผู้แข่ง) ช่วยกันเดินระบบด้วย transaction
@@ -80,12 +82,47 @@
     };
   }
 
+  // แพ้คัดออก รอบแรก: เติมบายให้เหลือ 2, 4, 8, … คนในรอบถัดไป (คนได้บายกระจายอยู่คนละสาย)
+  function bracketFirst(keys, startAt) {
+    const ks = shuffle(keys.slice()), N = ks.length;
+    let P = 1; while (P < N) P *= 2;
+    const byes = P - N, slots = P / 2, matches = [];
+    // สาย 1..slots: สายที่ i < byes เป็นบาย ที่เหลือเป็นคู่ · สลับตำแหน่งบายกับคู่ให้กระจาย
+    const kinds = Array.from({ length: slots }, (_, i) => i < byes);
+    const order = [];
+    for (let i = 0; i < slots; i += 2) order.push(i);
+    for (let i = 1; i < slots; i += 2) order.push(i);
+    const kind = Array(slots); order.forEach((pos, j) => { kind[pos] = kinds[j]; });
+    let p = 0;
+    for (let i = 0; i < slots; i++) {
+      if (kind[i]) { const k = ks[p++]; matches.push({ seats: [k], result: { bye: true, keys: [k], totals: [0], piles: [0], wrong: [0], order: [k], adv: [k] } }); }
+      else { matches.push({ seats: [ks[p++], ks[p++]] }); }
+    }
+    return { i: 0, status: 'pending', startAt, final: slots === 1, matches };
+  }
+  // แพ้คัดออก รอบถัดไป: ผู้ชนะสายติดกันมาเจอกัน · เหลือ 2 คน = รอบชิง (+ คู่ชิงที่ 3)
+  function bracketNext(T, prev, idx, startAt) {
+    const win = prev.matches.map(m => m.result.order[0]);
+    if (win.length === 2) {
+      const losers = prev.matches.filter(m => !m.result.bye).map(m => m.result.order[1]);
+      const r = { i: idx, status: 'pending', startAt, final: true, matches: [{ seats: win, kind: 'final' }] };
+      if (losers.length === 2) r.matches.push({ seats: losers, kind: 'third' });
+      else if (losers.length === 1) r.third = losers[0];
+      return r;
+    }
+    const matches = [];
+    for (let i = 0; i < win.length; i += 2) matches.push({ seats: [win[i], win[i + 1]] });
+    return { i: idx, status: 'pending', startAt, final: false, matches };
+  }
+
   // เริ่มทัวร์ (ผู้สมัครครบ หรือครูกดเริ่ม)
   function start(T, now) {
     const keys = Object.keys(T.players);
     if (keys.length < 2) return null;
     T.status = 'running'; T.current = 0; T.startedAt = now;
-    if (T.type === 'league') {
+    if (T.type === 'bracket') {
+      T.rounds = [bracketFirst(keys, now + FIRST_MS)];
+    } else if (T.type === 'league') {
       T.rounds = circle(keys).map((r, i) => ({ i, status: 'pending', startAt: i === 0 ? now + FIRST_MS : 0, rest: r.rest, matches: r.pairs.map(p => ({ seats: p })) }));
     } else {
       T.rounds = [knockRound(keys, T, 0, now + FIRST_MS)];
@@ -145,6 +182,17 @@
       else { T.status = 'done'; T.endedAt = now; T.final = table(T).map(x => x.key); }
       return T;
     }
+    if (T.type === 'bracket') {
+      r.matches.forEach(m => { if (!m.result.bye) m.result.adv = [m.result.order[0]]; });
+      if (r.final) {
+        const fin = r.matches.find(m => m.kind === 'final') || r.matches[0], th = r.matches.find(m => m.kind === 'third');
+        T.final = fin.result.order.slice(0, 2).concat(th ? th.result.order.slice(0, 2) : (r.third ? [r.third] : []));
+        T.status = 'done'; T.endedAt = now; return T;
+      }
+      T.rounds.push(bracketNext(T, r, T.rounds.length, now + BREAK_MS));
+      T.current = T.rounds.length - 1;
+      return T;
+    }
     if (r.final) { T.status = 'done'; T.endedAt = now; T.final = r.matches[0].result.order; return T; }
     const adv = [];
     r.matches.forEach(m => { m.result.adv = m.result.order.slice(0, m.adv); adv.push(...m.result.adv); });
@@ -159,7 +207,7 @@
     const seats = m.seats.map(k => ({ id: T.players[k].uid, name: T.players[k].name, bot: false, level: '' }));
     const members = {};
     seats.forEach((x, i) => { members[x.id] = { name: x.name, joinedAt: now + i, online: false, lv: 0 }; });
-    const league = T.type === 'league';
+    const league = T.type === 'league' || T.type === 'bracket';   // คู่ละ 2 เกม สลับคนเริ่ม
     const game = E.newGame(seats, { turnTime: T.turnTime || 0, collect: T.collect, piles: T.piles, now, start: league ? 0 : rnd(seats.length) });
     return clone({
       host: seats[0].id, createdAt: now, status: 'playing', members,
@@ -249,10 +297,16 @@
 
   /* ---------- แสดงผล (HTML) ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const TYPE_TH = { knock: 'แบ่งกลุ่ม แข่งเป็นรอบ', league: 'ลีก พบกันหมด' };
+  const TYPE_TH = { knock: 'แบ่งกลุ่ม แข่งเป็นรอบ', league: 'ลีก พบกันหมด', bracket: 'แพ้คัดออก 1 ต่อ 1' };
   function nm(T, k) { const p = T.players[k]; return p ? esc(p.name) : '?'; }
   function roundTitle(T, r) {
     if (T.type === 'league') return `นัดที่ ${r.i + 1}`;
+    if (T.type === 'bracket') {
+      if (r.final) return ico('trophy') + ' รอบชิงชนะเลิศ';
+      const n = r.matches.length * 2;
+      if (r.i === 0 && r.matches.some(m => m.result && m.result.bye)) return 'รอบแรก (มีบาย)';
+      return n === 4 ? 'รอบรองชนะเลิศ' : n === 8 ? 'รอบก่อนรองชนะเลิศ' : `รอบ ${n} คนสุดท้าย`;
+    }
     return r.final ? ico('trophy') + ' รอบชิงชนะเลิศ' : `รอบที่ ${r.i + 1}`;
   }
   function statusTag(r, now) {
@@ -281,9 +335,16 @@
         r.matches.forEach((m, mi) => {
           const res = m.result;
           const mine = m.seats.includes(me);
-          const label = T.type === 'league' ? '' : `<span class="tlabel">${r.final ? 'โต๊ะชิง' : 'กลุ่ม ' + String.fromCharCode(65 + mi)}</span>`;
+          const label = T.type === 'league' ? '' : T.type === 'bracket' ? `<span class="tlabel">${m.kind === 'final' ? 'ชิงชนะเลิศ' : m.kind === 'third' ? 'ชิงที่ 3' : 'คู่ที่ ' + (mi + 1)}</span>`
+            : `<span class="tlabel">${r.final ? 'โต๊ะชิง' : 'กลุ่ม ' + String.fromCharCode(65 + mi)}</span>`;
           let body;
-          if (T.type === 'league') {
+          if (T.type === 'bracket' && !(res && res.bye)) {
+            const [a, b] = m.seats;
+            const ia = res ? res.keys.indexOf(a) : -1, ib = res ? res.keys.indexOf(b) : -1;
+            const wa = res && res.order[0] === a, wb = res && res.order[0] === b;
+            const score = res ? `<b>${res.totals[ia]} – ${res.totals[ib]}</b>` : '<span class="mut">vs</span>';
+            body = `<span class="${res ? (wa ? 'win' : 'out') : ''}">${nm(T, a)}${wa ? ' ' + ico('check') : ''}</span> ${score} <span class="${res ? (wb ? 'win' : 'out') : ''}">${nm(T, b)}${wb ? ' ' + ico('check') : ''}</span>`;
+          } else if (T.type === 'league') {
             const [a, b] = m.seats;
             const score = res ? `<b>${res.totals[0]} – ${res.totals[1]}</b>` : '<span class="mut">vs</span>';
             body = `<span class="${res && res.totals[0] > res.totals[1] ? 'win' : ''}">${nm(T, a)}</span> ${score} <span class="${res && res.totals[1] > res.totals[0] ? 'win' : ''}">${nm(T, b)}</span>`;
@@ -295,6 +356,7 @@
           const w = m.room && !res && opts.watch ? opts.watch(m.room) : '';
           h += `<div class="tmatch ${mine ? 'mine' : ''}">${label}<span class="tbody">${body}</span>${w}</div>`;
         });
+        if (r.third) h += `<div class="tmatch rest">อันดับ 3: ${nm(T, r.third)} (แพ้รอบรองฯ คนเดียว ไม่ต้องแข่งชิงที่ 3)</div>`;
         if (r.rest && r.rest.length) h += `<div class="tmatch rest">พักรอบนี้: ${r.rest.map(k => nm(T, k)).join(', ')}</div>`;
         h += '</div>';
       });
@@ -302,5 +364,5 @@
     return h;
   }
 
-  g.RatioTour = { FIRST_MS, BREAK_MS, NEXT_GAME_MS, TYPE_TH, normalize, start, tick, table, roomResult, afterRound, groupSizes, makeGroups, circle, knockRound, myLiveMatch, html, playerCount, roomFor };
+  g.RatioTour = { FIRST_MS, BREAK_MS, NEXT_GAME_MS, TYPE_TH, normalize, start, tick, table, roomResult, afterRound, groupSizes, makeGroups, circle, knockRound, bracketFirst, bracketNext, myLiveMatch, html, playerCount, roomFor };
 })(typeof window !== 'undefined' ? window : globalThis);

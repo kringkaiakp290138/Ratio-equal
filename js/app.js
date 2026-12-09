@@ -1230,7 +1230,7 @@
     const ST = { open: 'รับสมัคร', running: 'กำลังแข่ง', done: 'จบแล้ว' };
     $('#tTitle').innerHTML = `<div class="ttl">${I('bracket')} ${esc(T.name || 'ทัวร์นาเมนต์')}</div>
       <div class="mut" style="font-size:.9rem">รหัส ${esc(TOUR.tid)} · ${TR.TYPE_TH[T.type] || ''} · <span class="ttag ${T.status === 'running' ? 'live' : T.status === 'done' ? 'done' : 'wait'}">${ST[T.status] || ''}</span></div>
-      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · การ์ดหงาย ${E.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
+      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : T.type === 'bracket' ? 'แพ้คัดออก 1 ต่อ 1 คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม ผู้ชนะเข้ารอบถัดไป · มีชิงที่ 3 · แต้มเท่ากันดูกองที่เก็บได้ แล้วดูวางผิดน้อยกว่า' : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · การ์ดหงาย ${E.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
     let me = '';
     if (T.status === 'open') {
       me += `<div class="tbox"><b>ผู้สมัคร ${n}/${T.cap} คน</b> <span class="mut" style="font-size:.85rem">ครบแล้วระบบจัดตารางให้เอง รอบแรกเริ่มหลังครบ ${Math.round(TR.FIRST_MS / 1000)} วินาที</span>`;
