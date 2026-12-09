@@ -376,7 +376,7 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
   }
   function confetti() {
-    const cols = ['#ef3b52', '#2f86ee', '#3fb54f', '#ffc93a', '#49d8ff', '#ffffff'];
+    const cols = ['#22e6ff', '#ff8a1f', '#b48cff', '#7dff9a', '#ffffff'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
@@ -767,7 +767,7 @@
         popPile = last.pile;
         if (!mine) {
           Snd.card();
-          if (last.collected) toast(`🗂️ ${who} เก็บกองทิศ${E.dirName(last.pile, s.piles.length)} ได้ ${sign(last.csum)} แต้ม`);
+          if (last.collected) toast(`🗂️ ${who} เก็บกองได้ ${sign(last.csum)} แต้ม`);
           if (last.out) toast(`🎉 ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
         }
       } else if (last.type === 'wrong') {
@@ -807,8 +807,8 @@
     const old = Math.max(186, Math.min(W, H) - 30), legacy = { cw: Math.round(old * .165), rx: old * .37, ry: old * .37, dy: 0 };
     for (let cw = 170; cw > legacy.cw; cw -= 2) {
       const ch = cw * .69, tab = Math.max(cw * .14, 8);
-      const lw = Math.min(40, Math.max(24, cw * .42 + 10)), lh = Math.min(24, Math.max(16, cw * .26));   // ป้ายชื่อทิศ
-      // หนึ่งกอง = ตัวการ์ด (รวมป้ายแต้มด้านบนและป้ายนับกองมุมขวา) + ป้ายชื่อทิศด้านล่าง
+      const lw = Math.min(36, Math.max(24, cw * .38 + 10)), lh = Math.min(24, Math.max(16, cw * .26));   // ป้ายรวมแต้มใต้การ์ด
+      // หนึ่งกอง = ตัวการ์ด (รวมป้ายแต้มด้านบนและป้ายนับกองมุมขวา) + ป้ายรวมแต้มด้านล่าง
       const top = ch + tab, bot = ch + lh, halfW = Math.max(cw / 2 + 8, lw);
       const rxMax = W / 2 - halfW - 2, ryMax = H / 2 - (top + bot) / 2 - 2;
       if (rxMax <= 0 || ryMax <= 0) continue;
@@ -874,17 +874,17 @@
     const canDrop = myTurn && G.selected !== null;
     let h = '<div class="ring"></div>';
     s.piles.forEach((p, i) => {
-      const np = s.piles.length, dn = E.dirName(i, np);
+      const np = s.piles.length;
       const a = (E.pileAngle(i, np) - 90) * Math.PI / 180;
       const x = 50 + 37 * Math.cos(a), y = 50 + 37 * Math.sin(a);   // ตำแหน่งจริงจัดใน fitBoard()
       if (!p.length) {
-        h += `<div class="pile empty" style="left:${x}%;top:${y}%"><div class="rcard emptyc">ว่าง</div><span class="dir">${dn}</span></div>`;
+        h += `<div class="pile empty" style="left:${x}%;top:${y}%"><div class="rcard emptyc">ว่าง</div></div>`;
         return;
       }
       const sum = E.pileSum(s, i);
       h += `<div class="pile ${canDrop ? 'target' : ''} ${p.length === s.collect - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
         ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${s.collect}</span>
-        <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${dn}</span></div>`;
+        <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span></div>`;
     });
     h += `<div class="drawpile" title="กองจั่ว"><div class="back"><img src="logo.svg" alt=""><span class="dc">กองจั่ว ${s.draw.length}</span></div></div>`;
     $('#gBoard').innerHTML = h;

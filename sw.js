@@ -2,7 +2,7 @@
    ไฟล์ของเกม: ดึงจากเน็ตก่อนเสมอ (อัปเดตทันทีเมื่อแก้ไฟล์บน GitHub) ถ้าไม่มีเน็ตจึงใช้ที่เก็บไว้ในเครื่อง
    Firebase และไฟล์จากเว็บอื่น: ไม่ยุ่ง */
 var CACHE = 'ratio-equal-v1';
-var CORE = ["./", "./index.html", "./css/style.css", "./css/theme-arena.css", "./js/firebase-config.js", "./js/qrcode.js", "./js/cards.js", "./js/engine.js", "./js/tour.js", "./js/app.js", "./logo.svg", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+var CORE = ["./", "./index.html", "./css/style.css", "./css/theme-hud.css", "./js/firebase-config.js", "./js/qrcode.js", "./js/cards.js", "./js/engine.js", "./js/tour.js", "./js/app.js", "./logo.svg", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(CORE.map(function (u) { return c.add(u).catch(function () {}); })); }).then(function () { return self.skipWaiting(); }));
 });

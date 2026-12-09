@@ -181,7 +181,7 @@ select option { background: #1e1b4b; }
 .rcard.emptyc::after { display: none; }
 .pile.ready .pc { background: #f59e0b; color: #111827; border-color: #fde68a; animation: pulse .7s infinite alternate; }
 .pile .pc { min-width: 30px; }
-.pile .psum { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 0 6px; border-radius: 8px; background: #334155; color: #fff; font: 600 .66rem var(--fu); white-space: nowrap; z-index: 1; }
+.pile .psum { position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%); padding: 0 6px; border-radius: 8px; background: #334155; color: #fff; font: 600 .66rem var(--fu); white-space: nowrap; z-index: 1; }
 .pile .psum.pos { background: #15803d; }
 .pile .psum.neg { background: #b91c1c; }
 .statusrow { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; flex: none; width: 100%; }

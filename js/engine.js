@@ -160,7 +160,7 @@
     if (hi < 0) return { error: 'ไม่มีการ์ดใบนี้ในมือ' };
     if (s.mustPlay >= 0 && card !== s.mustPlay) return { error: 'ต้องลงใบที่จั่วได้ก่อน' };
     if (!(pile >= 0 && pile < s.piles.length)) return { error: 'ไม่พบกองการ์ดนี้' };
-    if (!s.piles[pile].length) return { error: 'ทิศนี้ว่างแล้ว' };
+    if (!s.piles[pile].length) return { error: 'กองนี้ว่างแล้ว' };
     const D = deck(s);
     const top = topOf(s, pile);
     const ok = D.same(card, top);
