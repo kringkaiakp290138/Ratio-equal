@@ -38,6 +38,8 @@
     } catch (e) { setNet(false, 'ตั้งค่า Firebase ไม่ถูกต้อง: ' + e.message); return; }
     db.ref('.info/serverTimeOffset').on('value', s => { serverOffset = s.val() || 0; });
     setNet(false, 'กำลังเชื่อมต่อ…');
+    // จดจำการเข้าสู่ระบบไว้ในเครื่อง (เปิดแอปครั้งหน้ายังเข้าสู่ระบบอยู่ จนกว่าจะกดออกจากระบบ)
+    try { if (firebase.auth.Auth) auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => { }); } catch (e) { }
     auth.onAuthStateChanged(u => {
       if (!u) {
         auth.signInAnonymously().catch(e => setNet(false, 'เชื่อมต่อไม่ได้: ' + e.message));
@@ -73,7 +75,7 @@
   let ACC = null;            // { key } เมื่อเข้าสู่ระบบด้วยบัญชีผู้เล่น / null = ผู้เยี่ยมชม (เล่นได้ แต่ไม่ได้ XP)
   let P = DEF();
   let guestName = localStorage.getItem('er_guest') || '';
-  let lgTab = 'login';
+  let lgTab = null;   // แถบเข้าสู่ระบบ/สมัคร: ยังไม่เลือก = ซ่อนช่องกรอกทั้งหมด
   let registering = false;   // กันไม่ให้ตัวโหลดข้อมูลเขียนทับข้อมูลระหว่างสมัคร
   const CFG = { soloCap: 300 };
   const isStudent = () => !!(ACC && db && uid);   // มีบัญชีผู้เล่น (นักเรียนหรือบุคคลทั่วไป)
@@ -143,7 +145,7 @@
       P.badges = old.badges || {};
       await pushProfile();
       renderProfile();
-      lgTab = 'login';
+      lgTab = null;
       toast(`สมัครสำเร็จ ยินดีต้อนรับ ${esc(player)} ${I('spark')}`, 'ok');
       setTimeout(checkPendingRoom, 300);
     } catch (e) { toast(esc(authMsg(e)), 'bad'); }
@@ -161,7 +163,7 @@
     } catch (e) { toast(esc(authMsg(e)), 'bad'); }
   }
   async function doLogout() {
-    ACC = null; P = DEF(); lgTab = 'login';
+    ACC = null; P = DEF(); lgTab = null;
     try { await auth.signOut(); } catch (e) { }
     renderProfile();
   }
@@ -175,6 +177,13 @@
     try { await db.ref('profiles/' + ACC.key).set(data); }
     catch (e) { console.warn('save profile', e); toast('บันทึก XP ไม่สำเร็จ ลองเข้าสู่ระบบใหม่', 'bad'); }
   }
+  /* ช่องชื่อผู้เล่น/รหัสผ่าน: ไม่ให้เบราว์เซอร์จำหรือเติมให้อัตโนมัติ
+     ช่องรหัสผ่านใช้ช่องข้อความที่ซ่อนตัวอักษรด้วย CSS (เบราว์เซอร์จึงไม่ถามบันทึกรหัส)
+     ถ้าเบราว์เซอร์ไม่รองรับการซ่อนด้วย CSS จะใช้ช่องรหัสผ่านปกติแทน */
+  const PW_MASK = !!(window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc'));
+  const NO_FILL = 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other"';
+  const nameInput = (id, ph) => `<input id="${id}" name="${id}-${Date.now() % 1e5}" maxlength="20" placeholder="${ph}" ${NO_FILL}>`;
+  const pwInput = (id, ph) => `<input id="${id}" name="${id}-${Date.now() % 1e5}" type="${PW_MASK ? 'text' : 'password'}" class="${PW_MASK ? 'pwmask' : ''}" maxlength="40" placeholder="${ph}" ${PW_MASK ? NO_FILL : 'autocomplete="new-password"'}>`;
   async function renderProfile() {
     const lb = $('#loginBox'), gb = $('#guestBox');
     if (isStudent()) {
@@ -206,28 +215,30 @@
       } catch (e) { clsOpts = '<option value="">— โหลดรายชื่อห้องไม่ได้ —</option>'; }
     }
     const tab = (k, t) => `<button class="lgtab ${lgTab === k ? 'on' : ''}" data-lt="${k}">${t}</button>`;
-    const pwRows = `<input id="rgPw" type="password" maxlength="40" placeholder="ตั้งรหัสผ่าน (อย่างน้อย 6 ตัว)" autocomplete="new-password">
-      <input id="rgPw2" type="password" maxlength="40" placeholder="พิมพ์รหัสผ่านอีกครั้ง" autocomplete="new-password">`;
-    let pane;
+    const pwRows = `${pwInput('rgPw', 'ตั้งรหัสผ่าน (อย่างน้อย 6 ตัว)')}
+      ${pwInput('rgPw2', 'พิมพ์รหัสผ่านอีกครั้ง')}`;
+    let pane = '';
     if (lgTab === 'login') pane = `<div class="lgform">
-        <input id="lgName" maxlength="20" placeholder="ชื่อผู้เล่น" autocomplete="username">
-        <input id="lgPw" type="password" maxlength="40" placeholder="รหัสผ่าน" autocomplete="current-password">
-        <button class="btn" id="lgGo">เข้าสู่ระบบ</button></div>`;
+        ${nameInput('lgName', 'ชื่อผู้เล่น')}
+        ${pwInput('lgPw', 'รหัสผ่าน')}
+        <button class="btn" id="lgGo">เข้าสู่ระบบ</button>
+        <div class="mut" style="font-size:.8rem;margin-top:2px">ลืมรหัสผ่าน: แจ้งครูให้ลบบัญชี แล้วสมัครใหม่ด้วยชื่อผู้เล่นเดิม XP เดิมยังอยู่</div></div>`;
     else if (lgTab === 'student') pane = `<div class="lgform">
-        <input id="rgName" maxlength="20" placeholder="ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)" autocomplete="username">
+        ${nameInput('rgName', 'ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)')}
         <div class="lg2"><select id="rgPrefix"><option value="">คำนำหน้า</option>${PREFIXES.map(x => `<option>${x}</option>`).join('')}</select>
           <input id="rgFull" maxlength="60" placeholder="ชื่อ-สกุล"></div>
         <select id="rgCls">${clsOpts}</select>
         ${pwRows}
         <button class="btn" id="rgGo">สมัครสมาชิก (นักเรียน)</button></div>`;
-    else pane = `<div class="lgform">
-        <input id="rgName" maxlength="20" placeholder="ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)" autocomplete="username">
+    else if (lgTab === 'general') pane = `<div class="lgform">
+        ${nameInput('rgName', 'ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)')}
         ${pwRows}
         <button class="btn" id="rgGo">สมัครสมาชิก (บุคคลทั่วไป)</button></div>`;
     lb.innerHTML = `<div class="lgtitle">${I('lock')} เข้าสู่ระบบเพื่อสะสม XP และเหรียญ</div>
-      <div class="lgtabs">${tab('login', 'เข้าสู่ระบบ')}${tab('student', 'สมัคร (นักเรียน)')}${tab('general', 'สมัคร (บุคคลทั่วไป)')}</div>${pane}
-      <div class="mut" style="font-size:.8rem;margin-top:6px">ลืมรหัสผ่าน: แจ้งครูให้ลบบัญชี แล้วสมัครใหม่ด้วยชื่อผู้เล่นเดิม XP เดิมยังอยู่</div>`;
-    $$('[data-lt]').forEach(b => { b.onclick = () => { lgTab = b.dataset.lt; renderProfile(); }; });
+      <div class="lgtabs">${tab('login', 'เข้าสู่ระบบ')}${tab('student', 'สมัคร (นักเรียน)')}${tab('general', 'สมัคร (บุคคลทั่วไป)')}</div>${pane}`;
+    // กดแถบเพื่อเปิดช่องกรอก · กดแถบเดิมซ้ำเพื่อปิด
+    $$('[data-lt]').forEach(b => { b.onclick = () => { lgTab = lgTab === b.dataset.lt ? null : b.dataset.lt; renderProfile(); }; });
+    if (!lgTab) return;
     if (lgTab === 'login') {
       $('#lgGo').onclick = doLogin;
       $('#lgPw').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
