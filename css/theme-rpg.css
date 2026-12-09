@@ -1,0 +1,264 @@
+/* =====================================================================
+   ธีม Fantasy / Medieval RPG — "ห้องโถงนักปราชญ์"
+   พื้นหลังมืด (ไม้โอ๊กเผา + แสงคบเพลิง) · กล่องเป็นกระดาษม้วนโบราณ
+   หัวเรื่อง Chonburi · ปุ่ม/ป้าย Trirong · ลายมือ Charm · เนื้อหา Sarabun
+   ไฟล์นี้โหลดต่อจาก style.css ถ้าลบบรรทัด <link> ของไฟล์นี้ออก จะกลับเป็นธีมเดิม
+   ===================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Chonburi&family=Charm:wght@400;700&family=Trirong:wght@500;700&display=swap');
+
+:root {
+  /* โทนกลางคืน (พื้นหลัง) */
+  --night: #15100c; --walnut: #2a1d14; --leather: #3a281b;
+  /* กระดาษม้วน */
+  --vel: #ecdcb4; --vel-hi: #f7ecd2; --vel-edge: #c9ad78; --ink: #33220f; --ink-mut: #6f5838;
+  /* ทอง ครั่ง หินลาพิส มรกต */
+  --gold: #c9a24a; --gold-hi: #f1d48a; --gold-lo: #7d5c1e;
+  --crimson: #8b2323; --crimson-hi: #b33a2c; --lapis: #2b4a7e; --lapis-hi: #4f78b8; --emerald: #2f6b3a;
+
+  --fh: 'Chonburi', 'Trirong', serif;
+  --fu: 'Trirong', 'Sarabun', serif;
+  --fs: 'Charm', 'Trirong', serif;
+
+  --acc: #d6a93f; --acc2: #6fa8ff; --ok: #4d9a4a; --bad: #c0442f;
+  --glass: rgba(42, 29, 20, .7); --line: rgba(201, 162, 74, .35);
+  --txt: #eedfbd; --mut: #b8a27c;
+}
+
+html { background: var(--night); }
+body {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -5%, rgba(255, 170, 70, .22), transparent 70%),
+    radial-gradient(circle at 8% 100%, rgba(255, 140, 40, .12), transparent 40%),
+    radial-gradient(circle at 92% 100%, rgba(255, 140, 40, .12), transparent 40%),
+    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .55) 100%),
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 9px),
+    linear-gradient(175deg, var(--walnut), var(--night));
+  background-attachment: fixed;
+}
+h1, h2, h3 { font-family: var(--fh); font-weight: 400; letter-spacing: .2px; }
+.btn, .ff { font-family: var(--fu); }
+
+/* ---------- กระดาษม้วน: ใช้กับกล่องทุกแบบ ---------- */
+.panel, .mbox, .toast, .kpi {
+  --txt: var(--ink); --mut: var(--ink-mut); --line: rgba(110, 80, 40, .28);
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(160, 110, 40, .12), transparent 30%),
+    radial-gradient(circle at 88% 82%, rgba(140, 90, 30, .14), transparent 32%),
+    radial-gradient(ellipse at center, var(--vel-hi) 0%, var(--vel) 62%, var(--vel-edge) 100%);
+  border: 1px solid var(--gold-lo);
+  box-shadow: inset 0 0 0 3px var(--vel), inset 0 0 0 4px rgba(125, 92, 30, .55), inset 0 0 28px rgba(120, 80, 30, .28), 0 18px 40px rgba(0, 0, 0, .55);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.panel { border-radius: 10px; }
+.mbox { border-radius: 10px; }
+.mbox h2 { color: var(--crimson); border-bottom: 1px solid rgba(125, 92, 30, .35); padding-bottom: 8px; }
+.modal { background: rgba(10, 6, 3, .72); }
+.toast { border-radius: 8px; color: var(--ink); font-weight: 600; }
+.toast.ok { border-color: var(--emerald); box-shadow: inset 0 0 0 2px rgba(47, 107, 58, .45), 0 8px 20px rgba(0, 0, 0, .5); }
+.toast.bad { border-color: var(--crimson); box-shadow: inset 0 0 0 2px rgba(139, 35, 35, .45), 0 8px 20px rgba(0, 0, 0, .5); }
+
+/* ช่องกรอก: บนพื้นมืด = หนังสัตว์ · บนกระดาษ = กระดาษอ่อน */
+input, select { background: rgba(20, 13, 8, .65); border-color: var(--line); color: var(--txt); border-radius: 8px; }
+select option { background: #2a1d14; color: #eedfbd; }
+.panel input, .panel select, .mbox input, .mbox select, .panel textarea {
+  background: rgba(255, 250, 235, .75); border: 1px solid rgba(110, 80, 40, .45); color: var(--ink);
+  box-shadow: inset 0 1px 3px rgba(90, 60, 20, .18);
+}
+.panel select option, .mbox select option { background: var(--vel-hi); color: var(--ink); }
+input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201, 162, 74, .35); }
+input::placeholder { color: rgba(110, 88, 56, .7); }
+
+/* ---------- ปุ่ม ---------- */
+.btn { border-radius: 8px; font-weight: 700; letter-spacing: .2px; color: var(--ink);
+  background: linear-gradient(180deg, #f6dc92, #d6a93f 55%, #b98a2a); box-shadow: 0 4px 0 #6b4c16, inset 0 1px 0 rgba(255, 255, 255, .55); border: 1px solid #6b4c16; }
+.btn:active { box-shadow: 0 1px 0 #6b4c16, inset 0 1px 0 rgba(255, 255, 255, .4); }
+.btn.cy { color: #f3e6c6; background: linear-gradient(180deg, #4f78b8, #2b4a7e 60%, #213a64); border-color: #b8913f; box-shadow: 0 4px 0 #14233d, inset 0 0 0 1px rgba(241, 212, 138, .35); }
+.btn.cy:active { box-shadow: 0 1px 0 #14233d; }
+.btn.sec { color: var(--ink); background: linear-gradient(180deg, #fbf2dc, #e3cd9c); border-color: #9c7a3f; box-shadow: 0 4px 0 #7d5c1e, inset 0 1px 0 #fff; }
+.btn.sec:active { box-shadow: 0 1px 0 #7d5c1e; }
+.btn.red { color: #f7e7c8; background: linear-gradient(180deg, #b33a2c, #8b2323 60%, #6e1a1a); border-color: #4a1010; box-shadow: 0 4px 0 #3d0d0d, inset 0 0 0 1px rgba(241, 212, 138, .3); }
+.btn.gh { color: var(--txt); background: rgba(201, 162, 74, .08); border: 1px solid var(--line); box-shadow: none; }
+.panel .btn.gh, .mbox .btn.gh { background: rgba(110, 80, 40, .08); border-color: rgba(110, 80, 40, .4); }
+.btn.sm { border-radius: 7px; }
+.btn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.tourbtn { color: #f7e7c8; background: linear-gradient(180deg, #b33a2c, #8b2323 60%, #6e1a1a); border-color: #4a1010; box-shadow: 0 4px 0 #3d0d0d, inset 0 0 0 1px rgba(241, 212, 138, .35); }
+
+/* ---------- หน้าแรก ---------- */
+.hero h1 { font-size: clamp(1.5rem, 5.6vw, 2.3rem); line-height: 1.35; color: var(--gold-hi);
+  background: linear-gradient(180deg, #fbe7ae 10%, #d6a93f 55%, #9a7228 90%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .6)); }
+.hero .sub { font-family: var(--fs); font-size: 1.15rem; color: #e3cfa3; }
+.hero .logo { filter: drop-shadow(0 0 18px rgba(255, 180, 80, .45)); }
+.net { color: var(--mut); }
+.loginbox { background: rgba(43, 74, 126, .08); border: 1px solid rgba(43, 74, 126, .35); border-radius: 8px; }
+.lgtitle { font-family: var(--fh); font-weight: 400; color: var(--lapis); }
+.lgtab { border-radius: 7px; border-color: rgba(110, 80, 40, .4); background: rgba(255, 250, 235, .45); color: var(--ink); font-family: var(--fu); font-weight: 700; }
+.lgtab.on { background: var(--lapis); color: #f3e6c6; border-color: var(--lapis); }
+.profile { background: rgba(125, 92, 30, .1); border: 1px solid rgba(125, 92, 30, .4); border-radius: 8px; }
+.profile .ttl { font-family: var(--fh); font-weight: 400; }
+.profile .nums { color: var(--ink-mut); }
+.lvbadge { font-family: var(--fh); font-weight: 400; color: #3b2706; background: radial-gradient(circle at 35% 30%, #fff2c4, #d6a93f 55%, #8a6420); border: 2px solid #6b4c16; box-shadow: 0 2px 6px rgba(60, 40, 10, .45); }
+.xpbar { background: rgba(90, 60, 20, .2); border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(110, 80, 40, .35); }
+.xpbar i { background: linear-gradient(90deg, #2f6b3a, #7aa846); border-radius: 3px; }
+
+/* ---------- ผู้พัฒนา (footer) ---------- */
+.credit-card { border-radius: 10px; background: linear-gradient(160deg, #3a281b, #20160f); box-shadow: inset 0 0 0 1px rgba(241, 212, 138, .25), 0 14px 36px rgba(0, 0, 0, .5); }
+.credit-card::before { border-radius: 11px; background: linear-gradient(120deg, #7d5c1e, #f1d48a, #c9a24a, #7d5c1e, #f1d48a); background-size: 300% 300%; }
+.credit-seal { border-radius: 6px; font-family: var(--fh); font-weight: 400; color: var(--ink); background: radial-gradient(ellipse at center, #f7ecd2, #d8c08c); box-shadow: 0 6px 14px rgba(0, 0, 0, .45), inset 0 0 0 2px #b08a3e; }
+.credit-seal i { color: var(--crimson); }
+.credit-label { color: #b8a27c; }
+.credit-name { font: 700 1.6rem/1.2 var(--fs); background: linear-gradient(180deg, #fbe7ae, #d6a93f 60%, #9a7228); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.credit-fb { font-family: var(--fu); border-radius: 7px; background: #23477f; border-color: rgba(241, 212, 138, .35); }
+.credit-copy { color: #9c8865; }
+
+/* ---------- ห้องรอ ---------- */
+.codebox { background: rgba(110, 80, 40, .1); border: 1px dashed rgba(110, 80, 40, .5); border-radius: 8px; }
+.codebox b { font-family: var(--fh); font-weight: 400; color: var(--crimson); text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.sharebox { background: rgba(110, 80, 40, .07); border-color: rgba(110, 80, 40, .3); border-radius: 8px; }
+.qr { border-radius: 6px; box-shadow: 0 0 0 2px var(--gold-lo), 0 6px 14px rgba(60, 40, 10, .35); }
+.seat { background: rgba(255, 250, 235, .45); border-radius: 8px; }
+.seat .av, .opp .av { background: var(--lapis); box-shadow: inset 0 0 0 2px rgba(241, 212, 138, .55); }
+.tag { border-radius: 5px; background: rgba(201, 162, 74, .3); color: #5a3d0c; font-family: var(--fu); font-weight: 700; }
+.tag.c { background: rgba(43, 74, 126, .18); color: #1f3a66; }
+
+/* ---------- โต๊ะเกม (พื้นมืด) ---------- */
+.ginfo { color: #e3cfa3; font-family: var(--fu); }
+.myscore { color: var(--gold-hi); }
+.timer { background: rgba(241, 212, 138, .1); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(201, 162, 74, .3); }
+.timer i { border-radius: 2px; }
+.opp { border-radius: 8px; background: linear-gradient(180deg, rgba(58, 40, 27, .95), rgba(32, 22, 15, .95)); border-color: rgba(201, 162, 74, .45); font-family: var(--fu); }
+.opp .cnt { color: var(--gold-hi); font-family: var(--fu); }
+.opp .osc { color: #f0e2bf; font-family: var(--fu); }
+.opp.turn { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 190, 80, .55); }
+.status { font-family: var(--fu); font-weight: 700; color: #eedfbd; }
+.status.me { color: var(--gold-hi); }
+.status { max-width: 100%; line-height: 1.4; }
+@media (max-width: 480px) { .status { font-size: .9rem; } }
+
+/* กระดาน: เข็มทิศ 8 ทิศ แกะสลักบนโต๊ะไม้กลม — จุดเด่นของธีม */
+.ring { inset: 7%; border: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 28%, rgba(201, 162, 74, .5) 28.4% 28.9%, transparent 29.3%),
+    radial-gradient(circle, transparent 0 46%, rgba(201, 162, 74, .3) 46.3% 46.6%, transparent 47%),
+    repeating-conic-gradient(from -11.25deg, rgba(241, 212, 138, .07) 0 22.5deg, rgba(0, 0, 0, .1) 22.5deg 45deg),
+    radial-gradient(circle at 50% 45%, #4a3322, #2a1c12 70%, #1a110a);
+  box-shadow: 0 0 0 3px #6b4c16, 0 0 0 5px #2a1c12, 0 0 0 7px rgba(201, 162, 74, .55), 0 20px 50px rgba(0, 0, 0, .65), inset 0 0 40px rgba(0, 0, 0, .6); }
+.ring::before { inset: 6%; border: 0; border-radius: 0;
+  background: linear-gradient(180deg, rgba(241, 212, 138, .2), rgba(201, 162, 74, .08));
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); }
+.ring::after { content: ''; position: absolute; inset: 20%;
+  background: linear-gradient(135deg, rgba(241, 212, 138, .12), rgba(201, 162, 74, .04));
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); transform: rotate(45deg); }
+.pile .dir { bottom: -20px; font-family: var(--fs); font-weight: 700; font-size: .78rem; color: #d9c18b; text-shadow: 0 1px 2px #000; }
+.pile .pc { border-radius: 50%; min-width: 30px; height: 30px; padding: 0 4px; font: 400 .72rem var(--fh); color: #f7e7c8;
+  background: radial-gradient(circle at 35% 30%, #c94a3a, #8b2323 60%, #5e1515); border: 2px solid #c9a24a; box-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+.pile.ready .pc { background: radial-gradient(circle at 35% 30%, #fff2c4, #d6a93f 60%, #8a6420); color: #3b2706; border-color: #fff2c4; }
+.pile .psum { border-radius: 3px; font-family: var(--fu); background: #3a281b; color: #f0e2bf; box-shadow: 0 0 0 1px rgba(201, 162, 74, .5); }
+.pile .psum.pos { background: var(--emerald); }
+.pile .psum.neg { background: var(--crimson); }
+.pile.target .rcard { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 22px rgba(255, 200, 90, .8); }
+.pile.hover .rcard { box-shadow: 0 0 0 4px #fff2c4, 0 0 30px rgba(255, 210, 110, 1); }
+.drawpile .back { border-radius: calc(var(--cw) * .08); border: 3px solid var(--gold);
+  background:
+    radial-gradient(circle, rgba(241, 212, 138, .35) 0 18%, transparent 19%),
+    repeating-linear-gradient(45deg, transparent 0 7px, rgba(241, 212, 138, .22) 7px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 7px, rgba(241, 212, 138, .22) 7px 8px),
+    linear-gradient(160deg, #35588f, #1e355c);
+  box-shadow: inset 0 0 0 2px #1e355c, inset 0 0 0 4px rgba(241, 212, 138, .5), 3px 3px 0 #2a1c12, 6px 6px 0 #1a110a, 0 10px 20px rgba(0, 0, 0, .55); }
+.drawpile span { font: 400 1.05rem var(--fh); color: var(--gold-hi); }
+.drawpile small { color: #b8a27c; font-family: var(--fs); font-size: .82rem; }
+.rcard.emptyc { border: 2px dashed rgba(201, 162, 74, .5); color: #b8a27c; font-family: var(--fs); }
+
+/* ---------- หน้าการ์ด: กระดาษม้วน กรอบทอง ---------- */
+.rcard { border-radius: calc(var(--cw) * .08); color: var(--ink);
+  background: radial-gradient(circle at 80% 85%, rgba(150, 100, 40, .16), transparent 45%), radial-gradient(ellipse at center, #fbf2dc 0%, #ecdcb4 70%, #d8c08c 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .5), inset 0 0 0 1px #6b4c16, inset 0 0 0 3px #f2e4c2, inset 0 0 0 4px #b08a3e; }
+.rcard::after { inset: calc(var(--cw) * .085); border: 1px solid rgba(125, 92, 30, .45); border-radius: calc(var(--cw) * .04); }
+.rnum { font-family: var(--fh); font-weight: 400; color: #2b1b0b; }
+.rnum i, .pcolon { color: var(--crimson); font-family: var(--fh); font-weight: 400; }
+/* แต้มบนการ์ด = ตราครั่ง */
+.cpt { border-radius: 50%; min-width: calc(var(--cw) * .27); height: calc(var(--cw) * .27); padding: 0; font: 400 calc(var(--cw) * .15) var(--fh); color: #f7e7c8;
+  background: radial-gradient(circle at 35% 30%, #c94a3a, #8b2323 60%, #5e1515); box-shadow: 0 0 0 1.5px #c9a24a, 0 1px 3px rgba(0, 0, 0, .4); }
+.cpt.pos { background: radial-gradient(circle at 35% 30%, #c94a3a, #8b2323 60%, #5e1515); }
+.cpt.neg { background: radial-gradient(circle at 35% 30%, #4a4a4a, #222 70%); }
+.cpt.zero { background: radial-gradient(circle at 35% 30%, #8a7a60, #5a4a32 70%); }
+.hcard.sel .rcard { box-shadow: 0 0 0 3px var(--gold-hi), 0 10px 26px rgba(255, 190, 80, .6), inset 0 0 0 1px #6b4c16, inset 0 0 0 3px #f2e4c2, inset 0 0 0 4px #b08a3e; }
+
+/* ---------- ป๊อปอัปผลเกม / วิธีเล่น / เหรียญ ---------- */
+.exp { background: rgba(110, 80, 40, .09); border-radius: 6px; border-left: 3px solid var(--gold-lo); }
+.exp div::before { color: var(--crimson); }
+.vs .ne { color: var(--crimson); font-family: var(--fh); font-weight: 400; }
+.vs .eq { color: var(--emerald); font-family: var(--fh); font-weight: 400; }
+.rank .r { background: rgba(255, 250, 235, .45); border-radius: 6px; }
+.rank .r.me { background: rgba(201, 162, 74, .3); border-color: var(--gold-lo); }
+.xpsum { background: rgba(43, 74, 126, .08); border-color: rgba(43, 74, 126, .35); border-radius: 8px; }
+.xpsum .big { font-family: var(--fh); font-weight: 400; color: var(--lapis); }
+.xpsum .ln { color: var(--ink-mut); }
+.xpsum .lvup { color: var(--crimson); }
+.newb span { background: rgba(201, 162, 74, .3); border-radius: 6px; }
+.bgrid .b { background: rgba(255, 250, 235, .45); border-radius: 8px; }
+.bgrid .b .t { font-family: var(--fu); }
+.lbt th { font-family: var(--fu); color: var(--gold-lo); }
+.lbt tr.me td { background: rgba(201, 162, 74, .28); }
+
+/* ---------- ทัวร์นาเมนต์ ---------- */
+.ttl { font-family: var(--fh); font-weight: 400; color: var(--crimson); }
+.tbox { background: rgba(255, 250, 235, .35); border-color: rgba(110, 80, 40, .35); border-radius: 8px; }
+.tbox.mine { border-color: var(--gold-lo); background: rgba(201, 162, 74, .25); }
+.tourpanel .pool { background: rgba(255, 250, 235, .5); border: 1px solid rgba(110, 80, 40, .3); border-radius: 6px; font-family: var(--fu); }
+.tourpanel .pool.mine { background: rgba(201, 162, 74, .35); }
+.ttag { border-radius: 5px; font-family: var(--fu); font-weight: 700; background: rgba(110, 80, 40, .15); color: var(--ink); }
+.ttag.live { background: rgba(47, 107, 58, .2); color: #1f4d28; }
+.ttag.wait { background: rgba(201, 162, 74, .35); color: #5a3d0c; }
+.ttag.done { background: rgba(110, 80, 40, .12); color: var(--ink-mut); }
+.tchamp { border-radius: 8px; font-family: var(--fh); font-weight: 400; color: #3b2706; background: radial-gradient(ellipse at center, #fff2c4, #e6c36c 70%, #c29436); border-color: var(--gold-lo); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35); }
+.tround { background: rgba(255, 250, 235, .3); border-color: rgba(110, 80, 40, .3); border-radius: 8px; }
+.tround.cur { border-color: var(--gold-lo); box-shadow: inset 0 0 0 1px rgba(201, 162, 74, .6); }
+.tmatch { border-radius: 5px; }
+.tmatch.mine { background: rgba(201, 162, 74, .25); }
+.tlabel { border-radius: 4px; font-family: var(--fu); background: rgba(43, 74, 126, .15); color: #1f3a66; }
+.tmatch .win { color: #1f4d28; }
+.ttable th { font-family: var(--fu); color: var(--gold-lo); }
+.ttable tr:nth-child(2) td { background: rgba(47, 107, 58, .12); }
+.ttable tr.me td { background: rgba(201, 162, 74, .3); }
+
+/* ---------- โหมดผู้ชม ---------- */
+.sph { background: rgba(58, 40, 27, .7); border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(201, 162, 74, .25); }
+.sph.turn { background: rgba(201, 162, 74, .25); }
+.sph .nm { font-family: var(--fu); color: #eedfbd; }
+
+/* ---------- ตัวเลขลอย / ตอนเก็บกอง ---------- */
+.fxp { font-family: var(--fh); font-weight: 400; color: var(--gold-hi); text-shadow: 0 2px 0 #3b2706, 0 0 12px rgba(255, 190, 80, .6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .credit-card::before, .hero .logo, .pile.ready .pc, .status.me { animation: none; }
+}
+
+/* ---------- หลังบ้านครู ---------- */
+body .head h1 { color: var(--gold-hi); text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
+body .tabs .btn.on { color: var(--ink); background: linear-gradient(180deg, #f6dc92, #d6a93f 55%, #b98a2a); border-color: #6b4c16; }
+body .kpi { border-radius: 8px; background: radial-gradient(ellipse at center, var(--vel-hi) 0%, var(--vel) 62%, var(--vel-edge) 100%); border: 1px solid var(--gold-lo); color: var(--ink); }
+body .kpi b { font-family: var(--fh); font-weight: 400; color: var(--crimson); }
+body th { color: var(--gold-lo); }
+body .panel th { color: #7d5c1e; }
+body .st { border-radius: 5px; font-family: var(--fu); font-weight: 700; }
+body .st.lobby { background: rgba(43, 74, 126, .15); color: #1f3a66; }
+body .st.playing { background: rgba(47, 107, 58, .2); color: #1f4d28; }
+body .st.ended { background: rgba(110, 80, 40, .14); color: var(--ink-mut); }
+body .panel .pool { background: rgba(255, 250, 235, .55); border: 1px solid rgba(110, 80, 40, .3); border-radius: 6px; color: var(--ink); }
+body .tbar .bar { background: rgba(110, 80, 40, .15); border-radius: 3px; }
+body .tbar .bar i { background: linear-gradient(90deg, #d6a93f, #8b2323); border-radius: 3px; }
+body .tcode, body .pin { font-family: var(--fh); font-weight: 400; color: var(--crimson); }
+body .tcard { background: rgba(255, 250, 235, .4); border-color: rgba(110, 80, 40, .3); border-radius: 8px; }
+body .thead .qr { border-radius: 6px; box-shadow: 0 0 0 2px var(--gold-lo); }
+body .acheck { color: var(--ink); border-radius: 8px; border: 2px solid var(--crimson); background: radial-gradient(ellipse at center, #f7e3cf, #e8c9a8); box-shadow: inset 0 0 0 3px #f7e3cf, inset 0 0 0 4px rgba(139, 35, 35, .5), 0 12px 28px rgba(0, 0, 0, .45); }
+body .acheck h3 { color: var(--crimson); }
+body .acheck a { color: var(--lapis); }
+body .acheck code { background: rgba(110, 80, 40, .15); }
+body .acheck .mut { color: var(--ink-mut); }
+body .err { color: #f2a08f; }
+body .panel .err { color: var(--crimson); }
+body .setbox h3 { color: var(--crimson); }
+body .panel h3 { color: var(--crimson); }
+body .acheck .btn.gh { color: var(--ink); background: rgba(110, 80, 40, .1); border-color: rgba(110, 80, 40, .45); }

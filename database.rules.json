@@ -2,15 +2,15 @@
   "rules": {
     "config": {
       ".read": true,
-      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'"
+      ".write": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'"
     },
     "classes": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'"
+      ".write": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'"
     },
     "rooms": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".write": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'",
       ".indexOn": ["createdAt"],
       "$code": {
         ".write": "auth != null",
@@ -19,7 +19,7 @@
     },
     "profiles": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".write": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'",
       ".indexOn": ["xp"],
       "$key": {
         ".write": "auth != null && auth.token.email == 'p' + $key + '@players.ratio-equal.app'",
@@ -28,16 +28,16 @@
     },
     "tournaments": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".write": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'",
       ".indexOn": ["createdAt"],
       "$tid": {
-        ".write": "auth != null && (auth.token.email == 'TEACHER_EMAIL' || (data.exists() && newData.exists() && auth.token.email.endsWith('@players.ratio-equal.app')))",
+        ".write": "auth != null && (auth.token.email == 'kringkai.akp290138@gmail.com' || (data.exists() && newData.exists() && auth.token.email.endsWith('@players.ratio-equal.app')))",
         ".validate": "$tid.matches(/^[0-9]{6}$/)"
       }
     },
     "mistakes": {
-      ".read": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
-      ".write": "auth != null && auth.token.email == 'TEACHER_EMAIL'",
+      ".read": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'",
+      ".write": "auth != null && auth.token.email == 'kringkai.akp290138@gmail.com'",
       ".indexOn": ["at"],
       "$id": {
         ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid",

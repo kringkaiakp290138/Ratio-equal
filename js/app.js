@@ -376,7 +376,7 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
   }
   function confetti() {
-    const cols = ['#f59e0b', '#22d3ee', '#a78bfa', '#22c55e', '#f472b6'];
+    const cols = ['#f1d48a', '#d6a93f', '#8b2323', '#2f6b3a', '#4f78b8'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
@@ -1039,7 +1039,7 @@
     return `<div class="xpsum"><div class="big">+${aw.xp} XP</div>
       ${aw.parts.filter(p => p[1] > 0).map(p => `<div class="ln"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
       ${(aw.notes || []).map(t => `<div class="ln"><span>${esc(t)}</span></div>`).join('')}
-      ${aw.levelUp ? `<div style="margin-top:6px;font-weight:700;color:#fde68a">⬆️ เลเวลอัป! ตอนนี้เลเวล ${aw.levelUp}</div>` : ''}
+      ${aw.levelUp ? `<div class="lvup" style="margin-top:6px;font-weight:700">⬆️ เลเวลอัป! ตอนนี้เลเวล ${aw.levelUp}</div>` : ''}
       ${aw.badges.length ? `<div style="margin-top:6px">🎖️ ได้เหรียญใหม่</div><div class="newb">${aw.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
   }
   function showEnd(s) {
