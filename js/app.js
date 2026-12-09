@@ -848,7 +848,7 @@
         ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${s.collect}</span>
         <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${dn}</span></div>`;
     });
-    h += `<div class="drawpile"><div class="back">⚖️</div><span>${s.draw.length}</span><small>กองจั่ว</small></div>`;
+    h += `<div class="drawpile"><div class="back"><img src="logo.svg" alt=""></div><span>${s.draw.length}</span><small>กองจั่ว</small></div>`;
     $('#gBoard').innerHTML = h;
     // มือเรา
     const hand = me >= 0 ? s.hands[me] : [];
