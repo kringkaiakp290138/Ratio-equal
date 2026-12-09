@@ -1,0 +1,271 @@
+/* =====================================================================
+   ธีม "สนามประลองการ์ด" — แรงบันดาลใจจากงานออกแบบเกมการ์ดสายการ์ตูน
+   พื้นไม้กระดานสีน้ำเงินเข้ม มีประกายแสงนีออน · เส้นขอบกรมท่าหนาแบบการ์ตูน
+   การ์ดกรอบขาว แผงสีตามแต้ม (+1 เขียว +2 น้ำเงิน +3 แดง) ป้ายตัวเลขมุมซ้ายบน
+   หัวข้อเป็นสติกเกอร์ขาวเอียง · ปุ่มหนาสีสด · กล่องเป็นกระดาษสีฟ้าอ่อนขอบขาว
+   ตัวอักษร Mitr (หัวเรื่อง ปุ่ม) · Baloo 2 (ตัวเลข อักษรอังกฤษ) · Sriracha (ป้ายสติกเกอร์) · Sarabun (เนื้อหา)
+   ไฟล์นี้โหลดต่อจาก style.css ถ้าลบบรรทัด <link> ของไฟล์นี้ออก จะกลับเป็นหน้าตาพื้นฐาน
+   ===================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Mitr:wght@500;600;700&family=Sriracha&display=swap');
+
+:root {
+  --navy: #0b1b4d; --night: #0a1847; --deep: #123a9c; --plank: #1b55c4; --neon: #49d8ff;
+  --red: #ef3b52; --blue: #2f86ee; --green: #3fb54f; --yellow: #ffc93a;
+  --paper: #e6f1ff; --ink: #0b1b4d; --ink-mut: #4a5f93;
+  --ol: 3px;  /* เส้นขอบการ์ตูน */
+
+  /* ตัวเลขและอักษรอังกฤษใช้ Baloo 2 (เลขศูนย์ไม่มีขีด อ่านง่าย) ส่วนภาษาไทยใช้ Mitr */
+  --fh: 'Baloo 2', 'Mitr', 'Sarabun', sans-serif;
+  --fu: 'Baloo 2', 'Mitr', 'Sarabun', sans-serif;
+  --fs: 'Sriracha', 'Mitr', cursive;
+
+  /* ค่าบนพื้นมืด */
+  --txt: #ffffff; --mut: #b9cdf5; --line: rgba(255, 255, 255, .25);
+  --acc: var(--yellow); --acc2: var(--neon); --ok: var(--green); --bad: var(--red);
+  --glass: rgba(11, 27, 77, .75);
+}
+
+html { background: var(--night); }
+body {
+  color: #fff;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, .55) 0 1.5px, transparent 2.5px) 0 0 / 180px 180px,
+    radial-gradient(circle at 72% 64%, rgba(73, 216, 255, .7) 0 1.5px, transparent 2.5px) 0 0 / 220px 220px,
+    radial-gradient(ellipse 80% 50% at 50% 110%, rgba(73, 216, 255, .35), transparent 70%),
+    radial-gradient(ellipse at center, transparent 40%, rgba(5, 12, 40, .6) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(90deg, transparent 0 64px, rgba(5, 15, 50, .35) 64px 67px),
+    linear-gradient(180deg, #1b55c4 0%, #123a9c 55%, #0a1847 100%);
+  background-attachment: fixed;
+}
+h1, h2, h3 { font-family: var(--fh); font-weight: 700; }
+.btn, .ff { font-family: var(--fu); }
+::selection { background: var(--yellow); color: var(--navy); }
+
+/* ---------- กล่องกระดาษฟ้า ขอบขาว เส้นกรมท่า ---------- */
+.panel, .mbox, .toast, .kpi {
+  --txt: var(--ink); --mut: var(--ink-mut); --line: rgba(11, 27, 77, .18);
+  color: var(--ink);
+  background:
+    radial-gradient(circle, rgba(47, 134, 238, .09) 1px, transparent 1.6px) 0 0 / 10px 10px,
+    linear-gradient(180deg, #f2f8ff, var(--paper));
+  border: 4px solid #fff; border-radius: 18px;
+  box-shadow: 0 0 0 var(--ol) var(--navy), 0 9px 0 var(--ol) rgba(5, 12, 40, .55);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.modal { background: rgba(5, 12, 40, .6); }
+/* หัวข้อในป๊อปอัป = สติกเกอร์ขาวเอียง */
+.mbox h2 { display: inline-block; margin: 0 0 12px; padding: 4px 16px 6px; font: 400 1.35rem var(--fs); color: var(--navy);
+  background: #fff; border: var(--ol) solid var(--navy); border-radius: 10px; box-shadow: 4px 4px 0 var(--navy); transform: rotate(-2deg); }
+.toast { border-radius: 14px; font-family: var(--fu); font-weight: 500; }
+.toast.ok { background: #dcf7e0; }
+.toast.bad { background: #ffe0e5; }
+
+input, select { color: var(--ink); background: #fff; border: var(--ol) solid var(--navy); border-radius: 12px; }
+select option { background: #fff; color: var(--ink); }
+input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(73, 216, 255, .45); }
+input::placeholder { color: #8b9cc6; }
+.panel label, .mbox label { color: var(--ink-mut); font-weight: 600; }
+
+/* ---------- ปุ่มการ์ตูน ---------- */
+.btn { color: var(--navy); background: var(--yellow); border: var(--ol) solid var(--navy); border-radius: 14px; font-weight: 600;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .14), inset 0 3px 0 rgba(255, 255, 255, .55), 0 5px 0 var(--navy); transition: transform .08s, box-shadow .08s; }
+.btn:active { transform: translateY(4px); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14), 0 1px 0 var(--navy); }
+.btn.cy { color: #fff; background: var(--blue); text-shadow: 0 2px 0 var(--navy); }
+.btn.sec { color: var(--navy); background: #fff; }
+.btn.red { color: #fff; background: var(--red); text-shadow: 0 2px 0 var(--navy); }
+.btn.gh { color: #fff; background: rgba(255, 255, 255, .12); border: 2.5px solid #fff; box-shadow: 0 3px 0 rgba(5, 12, 40, .6); }
+.panel .btn.gh, .mbox .btn.gh { color: var(--navy); background: #fff; border-color: var(--navy); box-shadow: 0 3px 0 var(--navy); }
+.btn.gh:active { transform: translateY(3px); box-shadow: none; }
+.btn:disabled { filter: grayscale(.6); opacity: .55; }
+.btn.sm { border-radius: 11px; border-width: 2.5px; }
+.btn:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+.tourbtn { color: #fff; background: var(--red); text-shadow: 0 2px 0 var(--navy); }
+
+/* ---------- หน้าแรก ---------- */
+.hero h1 { background: none; -webkit-text-fill-color: currentColor; color: #fff; font-size: clamp(1.6rem, 6.2vw, 2.6rem); line-height: 1.35; letter-spacing: .5px;
+  text-shadow: 3px 0 0 var(--navy), -3px 0 0 var(--navy), 0 3px 0 var(--navy), 0 -3px 0 var(--navy),
+    2px 2px 0 var(--navy), -2px 2px 0 var(--navy), 2px -2px 0 var(--navy), -2px -2px 0 var(--navy), 0 7px 0 var(--blue), 0 9px 0 var(--navy); }
+.hero .sub { color: #dbe8ff; font-family: var(--fu); font-weight: 500; }
+.hero .logo { filter: drop-shadow(0 0 14px rgba(73, 216, 255, .9)) drop-shadow(0 4px 0 var(--navy)); }
+.net { color: var(--mut); }
+.loginbox { background: #fff; border: var(--ol) solid var(--navy); border-radius: 16px; }
+.lgtitle { font-family: var(--fh); color: var(--blue); }
+.lgtab { color: var(--navy); background: #fff; border: 2.5px solid var(--navy); border-radius: 12px; font-family: var(--fu); font-weight: 600; }
+.lgtab.on { color: #fff; background: var(--blue); border-color: var(--navy); box-shadow: 0 3px 0 var(--navy); text-shadow: 0 2px 0 var(--navy); }
+.profile { background: #fff; border: var(--ol) solid var(--navy); border-radius: 16px; }
+.profile .nums { color: var(--ink-mut); }
+.lvbadge { font-family: var(--fh); color: var(--navy); background: var(--yellow); border: var(--ol) solid var(--navy); border-radius: 12px; box-shadow: 0 3px 0 var(--navy); }
+.xpbar { background: #d3e3fb; border: 2px solid var(--navy); border-radius: 999px; height: 14px; }
+.xpbar i { background: repeating-linear-gradient(-45deg, var(--green) 0 8px, #5fcf6d 8px 16px); border-radius: 999px; }
+
+/* ---------- ผู้พัฒนา (footer) ---------- */
+.credit-card { background: var(--navy); border-radius: 18px; box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--navy), 0 12px 0 7px rgba(5, 12, 40, .5); }
+.credit-card::before { content: none; }
+.credit-seal { color: var(--navy); background: var(--yellow); border: var(--ol) solid #fff; border-radius: 12px; box-shadow: 0 0 0 2px var(--navy); font-family: var(--fh); transform: rotate(-6deg); }
+.credit-seal i { color: var(--red); }
+.credit-label { color: var(--mut); }
+.credit-name { background: none; -webkit-text-fill-color: currentColor; color: #fff; font: 400 1.5rem var(--fs); }
+.credit-fb { color: #fff; background: var(--blue); border: 2.5px solid #fff; border-radius: 12px; font-family: var(--fu); }
+.credit-copy { color: var(--mut); }
+
+/* ---------- ห้องรอ ---------- */
+.codebox { background: #fff; border: var(--ol) dashed var(--navy); border-radius: 16px; }
+.codebox b { font-family: var(--fh); color: var(--yellow); text-shadow: 2px 0 0 var(--navy), -2px 0 0 var(--navy), 0 2px 0 var(--navy), 0 -2px 0 var(--navy), 0 5px 0 var(--navy); }
+.sharebox { background: #fff; border: var(--ol) solid var(--navy); border-radius: 16px; }
+.sharebox .btn { font-size: .95rem; padding-left: 8px; padding-right: 8px; line-height: 1.25; }
+.qr { border: var(--ol) solid var(--navy); border-radius: 12px; }
+.seat { background: #fff; border: 2.5px solid var(--navy); border-radius: 14px; }
+.seat .av, .opp .av { background: var(--blue); border: 2.5px solid #fff; box-shadow: 0 0 0 2px var(--navy); }
+.tag { color: var(--navy); background: var(--yellow); border: 2px solid var(--navy); border-radius: 8px; font-family: var(--fu); font-weight: 600; }
+.tag.c { color: #fff; background: var(--blue); }
+
+/* ---------- โต๊ะเกม (พื้นมืด) ---------- */
+.ginfo { color: #fff; font-family: var(--fu); }
+.myscore { color: var(--yellow); }
+.timer { background: rgba(255, 255, 255, .15); border: 2px solid #fff; border-radius: 999px; height: 12px; box-shadow: 0 0 0 2px var(--navy); }
+.timer i { border-radius: 999px; }
+.opp { color: #fff; background: var(--navy); border: 2.5px solid #fff; border-radius: 14px; box-shadow: 0 4px 0 rgba(5, 12, 40, .6); font-family: var(--fu); }
+.opp .cnt { color: var(--neon); }
+.opp .osc { color: var(--yellow); }
+.opp.turn { color: var(--navy); background: var(--yellow); }
+.opp.turn .cnt, .opp.turn .osc { color: var(--navy); }
+.status { color: #fff; font-family: var(--fu); font-weight: 600; text-shadow: 0 2px 0 var(--navy); max-width: 100%; line-height: 1.4; }
+.status.me { color: var(--yellow); }
+@media (max-width: 480px) { .status { font-size: .92rem; } }
+
+/* กระดาน: สนามประลองกลม ขอบ 4 สี เรืองแสงนีออน */
+.ring { inset: 7%; border: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(73, 216, 255, .18) 0 22%, transparent 45%),
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .5) 0 1.2px, transparent 2px) 0 0 / 34px 34px,
+    radial-gradient(circle, #183f9e 0%, #102c75 60%, #0b1d57 100%);
+  box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--navy), 0 0 34px 8px rgba(73, 216, 255, .55), 0 14px 0 8px rgba(5, 12, 40, .5); }
+.ring::before { inset: 3.5%; border: 0; border-radius: 50%;
+  background: conic-gradient(var(--red) 0 25%, var(--blue) 0 50%, var(--green) 0 75%, var(--yellow) 0 100%);
+  -webkit-mask: radial-gradient(circle, transparent calc(70% - 7px), #000 calc(70% - 6px) 70%, transparent calc(70% + 1px));
+  mask: radial-gradient(circle, transparent calc(70% - 7px), #000 calc(70% - 6px) 70%, transparent calc(70% + 1px)); opacity: .9; }
+.ring::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; border: 3px dashed rgba(73, 216, 255, .55); }
+.pile .dir { bottom: -22px; color: var(--navy); background: #fff; border: 2.5px solid var(--navy); border-radius: 8px; padding: 0 8px;
+  font: 400 .78rem var(--fs); text-shadow: none; white-space: nowrap; box-shadow: 0 2px 0 var(--navy); }
+.pile .pc { min-width: 32px; height: 26px; padding: 0 6px; border-radius: 8px; font: 700 .76rem var(--fh); color: var(--navy);
+  background: #fff; border: 2.5px solid var(--navy); box-shadow: 0 2px 0 var(--navy); }
+.pile.ready .pc { background: var(--yellow); }
+.pile .psum { color: #fff; background: var(--navy); border: 2px solid #fff; border-radius: 8px; font-family: var(--fu); }
+.pile .psum.pos { background: var(--green); }
+.pile .psum.neg { background: var(--red); }
+.pile.target .rcard { box-shadow: inset 0 0 0 calc(var(--cw) * .06) #fff, inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 0 0 0 4px var(--neon), 0 0 22px rgba(73, 216, 255, .9); }
+.pile.hover .rcard { box-shadow: inset 0 0 0 calc(var(--cw) * .06) #fff, inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 0 0 0 5px var(--yellow), 0 0 28px rgba(255, 201, 58, 1); }
+.drawpile .back { border: var(--ol) solid var(--navy); border-radius: calc(var(--cw) * .1);
+  background:
+    radial-gradient(circle, rgba(73, 216, 255, .55) 0 16%, transparent 34%),
+    repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .1) 0 10deg, transparent 10deg 20deg),
+    linear-gradient(160deg, #2f86ee, #123a9c);
+  box-shadow: inset 0 0 0 calc(var(--cw) * .06) #fff, inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 4px 4px 0 -1px #fff, 4px 4px 0 1px var(--navy), 8px 8px 0 -1px #fff, 8px 8px 0 1px var(--navy); }
+.drawpile span { color: #fff; font: 700 1.1rem var(--fh); text-shadow: 0 2px 0 var(--navy); }
+.drawpile small { color: var(--mut); font-family: var(--fs); }
+.rcard.emptyc { color: #dbe8ff; background: rgba(255, 255, 255, .06); border: var(--ol) dashed rgba(255, 255, 255, .7); font-family: var(--fs); }
+
+/* ---------- การ์ด: กรอบขาว แผงสีตามแต้ม ---------- */
+.rcard { --fc: var(--blue); color: #fff; border: var(--ol) solid var(--navy); border-radius: calc(var(--cw) * .1);
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, .16) 1px, transparent 1.8px) 0 0 / 7px 7px,
+    radial-gradient(circle at 50% 40%, rgba(255, 255, 255, .28), transparent 60%),
+    var(--fc);
+  box-shadow: inset 0 0 0 calc(var(--cw) * .06) #fff, inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 0 4px 0 rgba(5, 12, 40, .55); }
+.rcard.pt1 { --fc: var(--green); }
+.rcard.pt2 { --fc: var(--blue); }
+.rcard.pt3 { --fc: var(--red); }
+.rcard::after { content: none; }
+.rnum { font-family: var(--fh); font-weight: 700; color: #fff;
+  text-shadow: 2px 0 0 var(--navy), -2px 0 0 var(--navy), 0 2px 0 var(--navy), 0 -2px 0 var(--navy), 1.5px 1.5px 0 var(--navy), -1.5px 1.5px 0 var(--navy), 1.5px -1.5px 0 var(--navy), -1.5px -1.5px 0 var(--navy), 0 4px 0 var(--navy); }
+.rnum i { color: var(--yellow); }
+/* การ์ดภาพ: แผงขาวด้านใน ให้ภาพเห็นชัด */
+.rcard.pic { background: radial-gradient(circle, rgba(11, 27, 77, .06) 1px, transparent 1.8px) 0 0 / 7px 7px, #fff;
+  box-shadow: inset 0 0 0 calc(var(--cw) * .06) var(--fc), inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 0 4px 0 rgba(5, 12, 40, .55); }
+.pcolon { color: var(--navy); font-family: var(--fh); font-weight: 700; }
+/* ป้ายแต้มมุมซ้ายบน แบบป้ายเลขบนการ์ด */
+.cpt { min-width: calc(var(--cw) * .28); height: calc(var(--cw) * .28); padding: 0 2px; border-radius: calc(var(--cw) * .07);
+  font: 700 calc(var(--cw) * .15) var(--fh); color: var(--fc, var(--blue)); background: #fff; border: 2px solid var(--navy); box-shadow: 0 2px 0 var(--navy); text-shadow: none; }
+.cpt.pos, .cpt.neg, .cpt.zero { background: #fff; }
+.hcard .rcard { box-shadow: inset 0 0 0 calc(var(--cw) * .06) #fff, inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 0 5px 0 rgba(5, 12, 40, .6); }
+.hcard .rcard.pic { box-shadow: inset 0 0 0 calc(var(--cw) * .06) var(--fc), inset 0 0 0 calc(var(--cw) * .06 + 2px) var(--navy), 0 5px 0 rgba(5, 12, 40, .6); }
+.hcard.sel .rcard { outline: 4px solid var(--yellow); outline-offset: 2px; }
+
+/* ---------- ป๊อปอัปผลเกม / วิธีเล่น / เหรียญ ---------- */
+.exp { background: #fff; border: 2px solid var(--line); border-radius: 12px; }
+.exp div::before { color: var(--red); }
+.vs .ne { color: var(--red); font-family: var(--fh); }
+.vs .eq { color: var(--green); font-family: var(--fh); }
+.rank .r { background: #fff; border: 2px solid var(--line); border-radius: 12px; }
+.rank .r.me { background: #fff4c8; border-color: var(--navy); }
+.xpsum { background: #fff; border: var(--ol) solid var(--navy); border-radius: 16px; }
+.xpsum .big { font-family: var(--fh); color: var(--blue); }
+.xpsum .ln { color: var(--ink-mut); }
+.xpsum .lvup { color: var(--red); }
+.streak { color: #ff8a2a; }
+.newb span { background: var(--yellow); border: 2px solid var(--navy); border-radius: 8px; }
+.bgrid .b { background: #fff; border: 2px solid var(--line); border-radius: 14px; }
+.lbt th { color: var(--blue); font-family: var(--fu); }
+.lbt tr.me td { background: #fff4c8; }
+
+/* ---------- ทัวร์นาเมนต์ ---------- */
+.ttl { display: inline-block; padding: 2px 14px 4px; font: 400 1.35rem var(--fs); color: var(--navy); background: #fff;
+  border: var(--ol) solid var(--navy); border-radius: 10px; box-shadow: 4px 4px 0 var(--navy); transform: rotate(-1.5deg); margin-bottom: 8px; }
+.tbox { background: #fff; border: 2.5px solid var(--navy); border-radius: 14px; }
+.tbox.mine { background: #fff4c8; }
+.tourpanel .pool { color: var(--navy); background: #fff; border: 2px solid var(--navy); border-radius: 10px; font-family: var(--fu); }
+.tourpanel .pool.mine { background: var(--yellow); }
+.ttag { color: var(--navy); background: #fff; border: 2px solid var(--navy); border-radius: 8px; font-family: var(--fu); }
+.ttag.live { color: #fff; background: var(--green); }
+.ttag.wait { color: var(--navy); background: var(--yellow); }
+.ttag.done { color: var(--ink-mut); background: #e3e9f5; }
+.tchamp { color: var(--navy); font-family: var(--fh); background: var(--yellow); border: var(--ol) solid var(--navy); border-radius: 16px; box-shadow: 0 5px 0 var(--navy); }
+.tround { background: #fff; border: 2px solid var(--line); border-radius: 14px; }
+.tround.cur { border: var(--ol) solid var(--navy); box-shadow: 0 4px 0 var(--navy); }
+.tmatch { border-radius: 10px; }
+.tmatch.mine { background: #fff4c8; }
+.tlabel { color: #fff; background: var(--blue); border: 2px solid var(--navy); border-radius: 8px; font-family: var(--fu); }
+.tmatch .win { color: var(--green); }
+.ttable th { color: var(--blue); font-family: var(--fu); }
+.ttable tr:nth-child(2) td { background: #dcf7e0; }
+.ttable tr.me td { background: #fff4c8; }
+
+/* ---------- โหมดผู้ชม ---------- */
+.sph { background: var(--navy); border: 2px solid #fff; border-radius: 12px; }
+.sph.turn { background: #1d4fb8; }
+.sph .nm { color: #fff; font-family: var(--fu); }
+
+.fxp { color: var(--yellow); font-family: var(--fh); text-shadow: 2px 0 0 var(--navy), -2px 0 0 var(--navy), 0 2px 0 var(--navy), 0 -2px 0 var(--navy), 0 4px 0 var(--navy); }
+
+/* ---------- หลังบ้านครู (ต้องชนะ style ในหน้า admin.html) ---------- */
+body .head h1 { color: #fff; text-shadow: 2px 0 0 var(--navy), -2px 0 0 var(--navy), 0 2px 0 var(--navy), 0 -2px 0 var(--navy), 0 5px 0 var(--navy); }
+body .tabs .btn.on { color: var(--navy); background: var(--yellow); }
+body .kpi { background: linear-gradient(180deg, #f2f8ff, var(--paper)); border: 4px solid #fff; border-radius: 16px; box-shadow: 0 0 0 3px var(--navy), 0 7px 0 3px rgba(5, 12, 40, .55); color: var(--ink); }
+body .kpi b { color: var(--blue); font-family: var(--fh); }
+body th { color: var(--mut); }
+body .panel th { color: var(--blue); }
+body .st { color: var(--navy); border: 2px solid var(--navy); border-radius: 8px; font-family: var(--fu); }
+body .st.lobby { background: #cfe3ff; }
+body .st.playing { color: #fff; background: var(--green); }
+body .st.ended { background: #e3e9f5; }
+body .panel .pool { color: var(--navy); background: #fff; border: 2px solid var(--navy); border-radius: 10px; }
+body .tbar .bar { background: #d3e3fb; border: 2px solid var(--navy); border-radius: 999px; }
+body .tbar .bar i { background: linear-gradient(90deg, var(--yellow), var(--red)); border-radius: 999px; }
+body .tcode, body .pin { color: var(--red); font-family: var(--fh); }
+body .tcard { background: #fff; border: 2.5px solid var(--navy); border-radius: 14px; }
+body .thead .qr { border: var(--ol) solid var(--navy); border-radius: 12px; }
+body .acheck { color: var(--ink); background: #fff0f2; border: 4px solid #fff; border-radius: 16px; box-shadow: 0 0 0 3px var(--red), 0 7px 0 3px rgba(5, 12, 40, .5); }
+body .acheck h3 { color: var(--red); }
+body .acheck a { color: var(--blue); }
+body .acheck code { background: #ffe0e5; border-radius: 6px; }
+body .acheck .mut { color: var(--ink-mut); }
+body .acheck .btn.gh { color: var(--navy); background: #fff; border-color: var(--navy); }
+body .err { color: #ffb3bd; }
+body .panel .err { color: var(--red); }
+body .panel h3 { color: var(--blue); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .hero .logo, .pile.ready .pc, .status.me { animation: none; }
+}

@@ -90,7 +90,7 @@
     // HTML ของการ์ด 1 ใบ (ขนาดกำหนดด้วยตัวแปร CSS --cw)  pts = แต้มบนการ์ด (ไม่ส่ง = ไม่แสดง)
     function cardHTML(id, cls, pts) {
       const c = CARDS[id];
-      cls = cls || '';
+      cls = (cls || '') + (pts >= 1 && pts <= 3 ? ' pt' + pts : '');  // สีกรอบตามแต้ม (ไม่บอกว่าใบไหนชุดเดียวกัน)
       if (!c.pic) {
         const len = String(c.a).length + String(c.b).length;
         const sz = len <= 2 ? 'n1' : len === 3 ? 'n2' : 'n3';
