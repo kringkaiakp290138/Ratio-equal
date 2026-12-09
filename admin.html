@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>หลังบ้านครู · เกมการ์ดอัตราส่วนที่เท่ากัน</title>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/theme-hud.css">
+  <link rel="stylesheet" href="css/icons.css">
+  <link rel="stylesheet" href="css/theme-esports.css">
   <link rel="manifest" href="admin.webmanifest">
   <link rel="icon" type="image/png" href="admin-icon-192.png">
   <link rel="apple-touch-icon" href="admin-apple-touch-icon.png">
-  <meta name="theme-color" content="#03080f">
+  <meta name="theme-color" content="#0e0e10">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="หลังบ้าน 8 ทิศ">
@@ -68,12 +69,12 @@
   <div class="wrap">
     <!-- เข้าสู่ระบบ -->
     <div id="vLogin" class="panel login hide">
-      <h2>🔐 หลังบ้านครู</h2>
+      <h2><i class="ico i-lock"></i> หลังบ้านครู</h2>
       <label for="aEmail">อีเมล</label><input id="aEmail" type="email" autocomplete="username">
       <label for="aPass">รหัสผ่าน</label><input id="aPass" type="password" autocomplete="current-password">
       <button class="btn full" id="aLogin" style="margin-top:14px">เข้าสู่ระบบ</button>
       <div class="err" id="aErr"></div>
-      <p class="mut" style="font-size:.9rem">หน้านักเรียน: <a href="index.html" style="color:#67e8f9">index.html</a></p>
+      <a class="btn gh full" href="index.html" style="margin-top:4px"><i class="ico i-back"></i> ไปหน้าเกมของนักเรียน</a>
     </div>
 
     <!-- แดชบอร์ด -->
@@ -91,19 +92,19 @@
         <div class="kpi">ความถูกต้องเฉลี่ย<b id="kAcc">–</b></div>
       </div>
       <div class="tabs">
-        <button class="btn gh on" data-tab="tRooms">🏠 ห้องเล่น</button>
-        <button class="btn gh" data-tab="tTour">🏆 ทัวร์นาเมนต์</button>
-        <button class="btn gh" data-tab="tRoster">👩‍🎓 ผู้เล่นและห้องเรียน</button>
-        <button class="btn gh" data-tab="tBoard">🏆 กระดานอันดับ</button>
-        <button class="btn gh" data-tab="tMiss">🧠 ความเข้าใจผิด</button>
-        <button class="btn gh" data-tab="tCards">🃏 คลังอัตราส่วน</button>
-        <button class="btn gh" data-tab="tSet">⚙️ ตั้งค่า</button>
+        <button class="btn gh on" data-tab="tRooms"><i class="ico i-home"></i> ห้องเล่น</button>
+        <button class="btn gh" data-tab="tTour"><i class="ico i-bracket"></i> ทัวร์นาเมนต์</button>
+        <button class="btn gh" data-tab="tRoster"><i class="ico i-grad"></i> ผู้เล่นและห้องเรียน</button>
+        <button class="btn gh" data-tab="tBoard"><i class="ico i-trophy"></i> กระดานอันดับ</button>
+        <button class="btn gh" data-tab="tMiss"><i class="ico i-target"></i> ความเข้าใจผิด</button>
+        <button class="btn gh" data-tab="tCards"><i class="ico i-cards"></i> คลังอัตราส่วน</button>
+        <button class="btn gh" data-tab="tSet"><i class="ico i-gear"></i> ตั้งค่า</button>
       </div>
 
       <div id="tRooms" class="panel tab">
         <div class="tools">
-          <button class="btn sec sm" id="rmOld">🧹 ลบห้องที่จบแล้ว / เก่ากว่า 6 ชั่วโมง</button>
-          <button class="btn red sm" id="rmAll">ลบทุกห้อง</button>
+          <button class="btn sec sm" id="rmOld"><i class="ico i-sweep"></i> ลบห้องที่จบแล้ว / เก่ากว่า 6 ชั่วโมง</button>
+          <button class="btn red sm" id="rmAll"><i class="ico i-trash"></i> ลบทุกห้อง</button>
         </div>
         <div class="scroll"><table><thead><tr><th>รหัสห้อง</th><th>สถานะ</th><th>ผู้เล่น</th><th>สร้างเมื่อ</th><th></th></tr></thead><tbody id="roomRows"></tbody></table></div>
       </div>
@@ -123,7 +124,7 @@
             <label class="knockOnly">เข้ารอบกลุ่มละ<select id="tfAdv"><option value="1">1 คน</option><option value="2" selected>2 คน</option><option value="3">3 คน</option></select></label>
           </div>
           <p class="mut" id="tfHint" style="font-size:.9rem"></p>
-          <button class="btn" id="tfCreate">➕ สร้างทัวร์นาเมนต์</button>
+          <button class="btn" id="tfCreate"><i class="ico i-plus"></i> สร้างทัวร์นาเมนต์</button>
           <h3>รายการทั้งหมด</h3>
           <div id="tourList"></div>
         </div>
@@ -131,7 +132,7 @@
 
       <div id="tRoster" class="panel tab hide">
         <h3 style="margin-top:0">ห้องเรียน (ให้นักเรียนเลือกตอนสมัคร)</h3>
-        <div class="tools"><button class="btn sec sm" id="rsAddCls">+ เพิ่มห้อง</button></div>
+        <div class="tools"><button class="btn sec sm" id="rsAddCls"><i class="ico i-plus"></i> เพิ่มห้อง</button></div>
         <div id="rsClasses" class="setcards" style="margin-bottom:14px"></div>
         <h3>ผู้เล่นที่สมัครแล้ว</h3>
         <div class="tools">
@@ -181,7 +182,7 @@
         <p class="mut" style="margin-top:0">แต่ละเกมสุ่มอัตราส่วนอย่างต่ำ 8 แบบ จากคลัง 16 แบบด้านล่าง (ต่างชุดกันไม่เท่ากันเลย) ชุดละ 10 ใบ = ตัวเลข 8 ใบ + ภาพสิ่งของ 2 ใบ (สุ่มคู่ภาพทุกเกม) · แต้มบนการ์ดตามความยาก: ตัวเลขคูณ 1–2 = 1 แต้ม, คูณ 3–5 = 2 แต้ม, คูณ 6–10 และการ์ดภาพ = 3 แต้ม</p>
         <h3>คลังอัตราส่วน 16 แบบ</h3>
         <div id="poolList" class="setcards" style="margin-bottom:14px"></div>
-        <div class="tools"><button class="btn sec sm" id="cdRand">🔀 สุ่มตัวอย่างสำรับ 1 เกม</button></div>
+        <div class="tools"><button class="btn sec sm" id="cdRand"><i class="ico i-shuffle"></i> สุ่มตัวอย่างสำรับ 1 เกม</button></div>
         <div id="cardSets"></div>
       </div>
     </div>

@@ -10,6 +10,7 @@
 (function (g) {
   'use strict';
   const E = g.RatioEngine;
+  const ico = n => '<i class="ico i-' + n + '"></i>';   // ไอคอนเส้นแบน (css/icons.css)
   const FIRST_MS = 45000;      // ผู้สมัครครบ → เริ่มรอบแรกใน 45 วินาที
   const BREAK_MS = 30000;      // พักระหว่างรอบ
   const NEXT_GAME_MS = 5000;   // ลีก: จบเกมแรกแล้วเริ่มเกมที่ 2 ใน 5 วินาที
@@ -252,7 +253,7 @@
   function nm(T, k) { const p = T.players[k]; return p ? esc(p.name) : '?'; }
   function roundTitle(T, r) {
     if (T.type === 'league') return `นัดที่ ${r.i + 1}`;
-    return r.final ? '🏆 รอบชิงชนะเลิศ' : `รอบที่ ${r.i + 1}`;
+    return r.final ? ico('trophy') + ' รอบชิงชนะเลิศ' : `รอบที่ ${r.i + 1}`;
   }
   function statusTag(r, now) {
     if (r.status === 'done') return '<span class="ttag done">จบแล้ว</span>';
@@ -267,7 +268,7 @@
     const me = opts.me;
     let h = '';
     if (T.status === 'done' && T.final.length) {
-      h += `<div class="tchamp">🏆 แชมป์: <b>${nm(T, T.final[0])}</b>${T.final[1] ? ` · 🥈 ${nm(T, T.final[1])}` : ''}${T.final[2] ? ` · 🥉 ${nm(T, T.final[2])}` : ''}</div>`;
+      h += `<div class="tchamp">${ico('trophy')} แชมป์: <b>${nm(T, T.final[0])}</b>${T.final[1] ? ` · 🥈 ${nm(T, T.final[1])}` : ''}${T.final[2] ? ` · 🥉 ${nm(T, T.final[2])}` : ''}</div>`;
     }
     if (T.type === 'league' && T.status !== 'open') {
       h += `<h3>ตารางคะแนน</h3><div class="scroll"><table class="ttable"><tr><th>#</th><th>ผู้เล่น</th><th>แข่ง</th><th>ชนะ</th><th>เสมอ</th><th>แพ้</th><th>ได้</th><th>เสีย</th><th>+/-</th><th>แต้ม</th></tr>
@@ -289,7 +290,7 @@
           } else if (res && res.bye) {
             body = `${nm(T, m.seats[0])} <span class="mut">(บาย เข้ารอบอัตโนมัติ)</span>`;
           } else if (res) {
-            body = res.order.map((k, i) => { const idx = res.keys.indexOf(k); const ad = !r.final && i < m.adv; return `<span class="${ad ? 'win' : 'out'}">${i + 1}. ${nm(T, k)} (${res.totals[idx]})${ad ? ' ✓' : ''}</span>`; }).join(' ');
+            body = res.order.map((k, i) => { const idx = res.keys.indexOf(k); const ad = !r.final && i < m.adv; return `<span class="${ad ? 'win' : 'out'}">${i + 1}. ${nm(T, k)} (${res.totals[idx]})${ad ? ' ' + ico('check') : ''}</span>`; }).join(' ');
           } else body = m.seats.map(k => nm(T, k)).join(' · ') + (r.final ? '' : ` <span class="mut">(เข้ารอบ ${m.adv} คน)</span>`);
           const w = m.room && !res && opts.watch ? opts.watch(m.room) : '';
           h += `<div class="tmatch ${mine ? 'mine' : ''}">${label}<span class="tbody">${body}</span>${w}</div>`;

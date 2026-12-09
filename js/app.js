@@ -11,6 +11,7 @@
   const BOT_NAMES = ['บอทกล้วย', 'บอทมะม่วง', 'บอทมังคุด', 'บอทแตงโม', 'บอทส้มโอ', 'บอทลำไย'];
   const TIMERS = [[0, 'ไม่จับเวลา'], [15, '15 วินาที'], [20, '20 วินาที'], [30, '30 วินาที'], [45, '45 วินาที'], [60, '60 วินาที']];
   const MAX_SEATS = 6;
+  const I = n => `<i class="ico i-${n}"></i>`;   // ไอคอนเส้นแบน (css/icons.css)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ---------------- Firebase ---------------- */
@@ -143,7 +144,7 @@
       await pushProfile();
       renderProfile();
       lgTab = 'login';
-      toast(`สมัครสำเร็จ ยินดีต้อนรับ ${esc(player)} 🎉`, 'ok');
+      toast(`สมัครสำเร็จ ยินดีต้อนรับ ${esc(player)} ${I('spark')}`, 'ok');
       setTimeout(checkPendingRoom, 300);
     } catch (e) { toast(esc(authMsg(e)), 'bad'); }
     finally { registering = false; }
@@ -156,7 +157,7 @@
       const key = await nameKey(player);
       localStorage.setItem('er_player', player);
       await auth.signInWithEmailAndPassword(emailOf(key), pw);
-      toast(`สวัสดี ${esc(player)} 👋`, 'ok');
+      toast(`${I('user')} สวัสดี ${esc(player)}`, 'ok');
     } catch (e) { toast(esc(authMsg(e)), 'bad'); }
   }
   async function doLogout() {
@@ -182,7 +183,7 @@
       const got = BADGES.filter(b => P.badges[b.id]).map(b => b.ic).join('');
       const who = P.type === 'student' ? `${esc(P.prefix)}${esc(P.fullname)} · ${esc(P.cls)}` : 'บุคคลทั่วไป';
       $('#profileCard').innerHTML = `
-        <div class="who"><span>👤 <b>${esc(P.player)}</b> <span class="mut">(${who})</span></span><button class="btn gh sm" id="bLogout">ออกจากระบบ</button></div>
+        <div class="who"><span>${I('user')} <b>${esc(P.player)}</b> <span class="mut">(${who})</span></span><button class="btn gh sm" id="bLogout">ออกจากระบบ</button></div>
         <div class="top"><div class="lvbadge">${L.lv}</div>
           <div class="meta"><div class="ttl">เลเวล ${L.lv} · ${L.title}</div>
             <div class="xpbar"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
@@ -192,7 +193,7 @@
       return;
     }
     gb.classList.remove('hide');
-    $('#profileCard').innerHTML = `<div class="mut" style="font-size:.9rem">🙂 เล่นแบบ<b>ผู้เยี่ยมชม</b> — เล่นได้ทุกโหมด แต่ไม่ได้ XP และเหรียญ</div>`;
+    $('#profileCard').innerHTML = `<div class="mut" style="font-size:.9rem">${I('user')} เล่นแบบ<b>ผู้เยี่ยมชม</b> — เล่นได้ทุกโหมด แต่ไม่ได้ XP และเหรียญ</div>`;
     if (!db || !uid) { lb.classList.add('hide'); return; }
     lb.classList.remove('hide');
     let clsOpts = '';
@@ -223,7 +224,7 @@
         <input id="rgName" maxlength="20" placeholder="ชื่อผู้เล่น (ใช้เข้าสู่ระบบและแสดงในเกม)" autocomplete="username">
         ${pwRows}
         <button class="btn" id="rgGo">สมัครสมาชิก (บุคคลทั่วไป)</button></div>`;
-    lb.innerHTML = `<div class="lgtitle">🔐 เข้าสู่ระบบเพื่อสะสม XP และเหรียญ</div>
+    lb.innerHTML = `<div class="lgtitle">${I('lock')} เข้าสู่ระบบเพื่อสะสม XP และเหรียญ</div>
       <div class="lgtabs">${tab('login', 'เข้าสู่ระบบ')}${tab('student', 'สมัคร (นักเรียน)')}${tab('general', 'สมัคร (บุคคลทั่วไป)')}</div>${pane}
       <div class="mut" style="font-size:.8rem;margin-top:6px">ลืมรหัสผ่าน: แจ้งครูให้ลบบัญชี แล้วสมัครใหม่ด้วยชื่อผู้เล่นเดิม XP เดิมยังอยู่</div>`;
     $$('[data-lt]').forEach(b => { b.onclick = () => { lgTab = b.dataset.lt; renderProfile(); }; });
@@ -290,8 +291,8 @@
     }
     const parts = [
       ['ลงถูก ' + st.correct + ' ใบ × 10', st.correct * 10],
-      ['ลงเร็ว ⚡ ' + st.fast + ' ครั้ง × 5', st.fast * 5],
-      ['ถูกติดกันสูงสุด 🔥 ' + st.best + ' ครั้ง', st.best >= 3 ? st.best * 2 : 0],
+      ['ลงเร็ว ' + I('bolt') + ' ' + st.fast + ' ครั้ง × 5', st.fast * 5],
+      ['ถูกติดกันสูงสุด ' + I('fire') + ' ' + st.best + ' ครั้ง', st.best >= 3 ? st.best * 2 : 0],
       [(M ? 'โบนัสอันดับแมตช์ที่ ' : 'โบนัสอันดับที่ ') + rank, rank === 1 ? 50 : rank === 2 ? 30 : rank === 3 ? 20 : 10]
     ];
     const base = parts.reduce((a, b) => a + b[1], 0);
@@ -371,12 +372,12 @@
   });
   function floatText(txt, x, y, color) {
     const d = document.createElement('div');
-    d.className = 'fxp'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px';
+    d.className = 'fxp'; d.innerHTML = txt; d.style.left = x + 'px'; d.style.top = y + 'px';
     if (color) d.style.color = color;
     document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
   }
   function confetti() {
-    const cols = ['#22e6ff', '#ff8a1f', '#b48cff', '#7dff9a', '#ffffff'];
+    const cols = ['#e8173d', '#ffffff', '#ff4d63', '#8b8b93', '#111114'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
@@ -428,14 +429,14 @@
   /* ---------------- โหมดเดี่ยว ---------------- */
   function soloSetup() {
     if (!ensureName()) return;
-    openModal(`<h2>🤖 เล่นเดี่ยวกับบอท</h2>
+    openModal(`<h2>${I('robot')} เล่นเดี่ยวกับบอท</h2>
       <label>จำนวนบอท</label><select id="soBots">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} ตัว (เล่น ${n + 1} คน)</option>`).join('')}</select>
       <label>ระดับบอท</label><select id="soLv"><option value="easy">ง่าย</option><option value="medium" selected>ปานกลาง</option><option value="hard">ยาก</option></select>
       <label>จับเวลาต่อตา</label><select id="soTm">${timerOptions(30)}</select>
       <label>จำนวนการ์ดหงายกลางวง</label><select id="soPiles">${pilesOptions(E.PILES_DEF)}</select>
       <label>เก็บกองได้เมื่อการ์ดในกอง</label><select id="soCol">${collectOptions(E.COLLECT)}</select>
       <label>รูปแบบการเล่น</label><select id="soMode"><option value="single">เกมเดียว</option><option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option></select>
-      <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="soGo">▶ เริ่มเกม</button></div>`);
+      <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="soGo">${I('play')} เริ่มเกม</button></div>`);
     $('#soGo').onclick = () => {
       G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, collect: +$('#soCol').value, piles: +$('#soPiles').value, match: $('#soMode').value === 'match' };
       closeModal(); startSolo();
@@ -471,7 +472,7 @@
   }
   function joinPrompt() {
     if (!ensureName()) return;
-    openModal(`<h2>🔑 เข้าห้องด้วยรหัส</h2>
+    openModal(`<h2>${I('key')} เข้าห้องด้วยรหัส</h2>
       <input id="jCode" inputmode="numeric" maxlength="5" placeholder="รหัสห้อง 5 หลัก" style="font-size:1.6rem;text-align:center;letter-spacing:6px">
       <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="jGo">เข้าห้อง</button></div>`);
     $('#jCode').focus();
@@ -522,9 +523,9 @@
   }
   function copyLink() {
     const url = roomLink(G.code);
-    const done = () => toast('📋 คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย', 'ok');
+    const done = () => toast(I('copy') + ' คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย', 'ok');
     const manual = () => {
-      openModal(`<h2>📋 คัดลอกลิงก์นี้</h2><p class="mut" style="margin:0 0 6px">กดค้างที่ลิงก์แล้วเลือกคัดลอก</p>
+      openModal(`<h2>${I('copy')} คัดลอกลิงก์นี้</h2><p class="mut" style="margin:0 0 6px">กดค้างที่ลิงก์แล้วเลือกคัดลอก</p>
         <input id="cpLink" readonly value="${esc(url)}"><div class="acts"><button class="btn" data-close>ปิด</button></div>`);
       const i = $('#cpLink'); i.focus(); i.select();
     };
@@ -556,7 +557,7 @@
     if (isStudent()) { G.pendingRoom = null; closeModal(); joinRoom(code); return; }
     if (G.pendingAsked) return;
     G.pendingAsked = true;
-    openModal(`<h2>🎮 เพื่อนชวนเข้าห้อง ${esc(code)}</h2>
+    openModal(`<h2>${I('pad')} เพื่อนชวนเข้าห้อง ${esc(code)}</h2>
       <label for="pjName">เล่นแบบผู้เยี่ยมชม (ไม่ได้ XP) — พิมพ์ชื่อ</label>
       <input id="pjName" maxlength="24" placeholder="พิมพ์ชื่อ เช่น ต้น ม.1" value="${esc(guestName)}">
       <div class="acts"><button class="btn" id="pjGuest">เข้าห้องเลย</button></div>
@@ -622,7 +623,7 @@
     if (host) claimHost();
     const seats = lobbySeats(room);
     $('#lbSeats').innerHTML = seats.map((x, i) => `
-      <div class="seat"><div class="av">${x.bot ? '🤖' : '🙂'}</div>
+      <div class="seat"><div class="av">${x.bot ? I('robot') : I('user')}</div>
         <div class="nm">${esc(x.name)}${i === 0 ? '<span class="tag">ผู้เล่นคนแรก · ผู้แจก</span>' : ''}${x.bot ? `<span class="tag c">บอท${LV_TH[x.level] || ''}</span>` : ''}${!x.bot && x.id === uid ? '<span class="tag c">ฉัน</span>' : ''}</div>
         ${x.bot ? (host ? `<button class="btn gh sm" data-rmbot="${x.id}">ลบ</button>` : '') : `<span class="odot ${x.online ? '' : 'off'}"></span>`}
       </div>`).join('') + `<div class="mut" style="text-align:center;font-size:.9rem">ผู้เล่น ${seats.length}/${MAX_SEATS} คน (ต้องมีอย่างน้อย 2 คน)</div>`;
@@ -767,24 +768,24 @@
         popPile = last.pile;
         if (!mine) {
           Snd.card();
-          if (last.collected) toast(`🗂️ ${who} เก็บกองได้ ${sign(last.csum)} แต้ม`);
-          if (last.out) toast(`🎉 ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
+          if (last.collected) toast(`${I('layers')} ${who} เก็บกองได้ ${sign(last.csum)} แต้ม`);
+          if (last.out) toast(`${I('flag')} ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
         }
       } else if (last.type === 'wrong') {
         shakePile = last.pile;
-        if (!mine) toast(`❌ ${who} วางผิดกอง จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+        if (!mine) toast(`${I('wrong')} ${who} วางผิดกอง จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
       } else if (last.type === 'badclaim') {
-        if (!mine) toast(`❌ ${who} กดจั่วทั้งที่มีใบลงได้ จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+        if (!mine) toast(`${I('wrong')} ${who} กดจั่วทั้งที่มีใบลงได้ จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
       } else if (last.type === 'drawfound') {
-        if (!mine) toast(`🂠 ${who} ไม่มีใบเท่ากัน จั่วไป ${last.n} ใบ`);
+        if (!mine) toast(`${I('draw')} ${who} ไม่มีใบเท่ากัน จั่วไป ${last.n} ใบ`);
       } else if (last.type === 'pass') {
         toast(`${mine ? 'คุณ' : who} ไม่มีใบเท่ากัน และกองจั่วหมดแล้ว — ผ่านตา`);
       } else if (last.type === 'timeout') {
-        if (mine) { Snd.bad(); toast('⏰ หมดเวลา! จั่วโทษ 1 ใบ และหัก 1 แต้ม', 'bad'); }
-        else toast(`⏰ ${who} หมดเวลา จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+        if (mine) { Snd.bad(); toast(I('clock') + ' หมดเวลา! จั่วโทษ 1 ใบ และหัก 1 แต้ม', 'bad'); }
+        else toast(`${I('clock')} ${who} หมดเวลา จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
       } else if (last.type === 'skip') {
-        if (mine) { Snd.bad(); toast('⏭ เจ้าของห้องข้ามตาคุณ จั่วโทษ 1 ใบ และหัก 1 แต้ม', 'bad'); }
-        else toast(`⏭ ข้ามตา ${who} จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+        if (mine) { Snd.bad(); toast(I('skip') + ' เจ้าของห้องข้ามตาคุณ จั่วโทษ 1 ใบ และหัก 1 แต้ม', 'bad'); }
+        else toast(`${I('skip')} ข้ามตา ${who} จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
       }
     }
     if (s.mustPlay >= 0 && s.turn === G.mySeat) G.selected = s.mustPlay;
@@ -852,12 +853,12 @@
     // หัวเกม
     const sc = s.score[me] || { pts: 0, piles: 0, pen: 0 };
     const M = curMatch();
-    const tg = G.mode === 'online' && G.room && G.room.tour ? '🏆 ' : '';
+    const tg = G.mode === 'online' && G.room && G.room.tour ? I('bracket') + ' ' : '';
     $('#gInfo').innerHTML = G.spectate
-      ? `👁️ ชมห้อง ${esc(G.code)}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''}${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`
-      : `${tg}${G.mode === 'online' ? 'ห้อง ' + esc(G.code) : 'เล่นเดี่ยว'}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''} · <b class="myscore">⭐ ${sc.pts - (sc.pen || 0)} แต้ม · 🗂️ ${sc.piles} กอง</b>${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`;
+      ? `${I('eye')} ชมห้อง ${esc(G.code)}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''}${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`
+      : `${tg}${G.mode === 'online' ? 'ห้อง ' + esc(G.code) : 'เล่นเดี่ยว'}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''} · <b class="myscore">${I('star')} ${sc.pts - (sc.pen || 0)} แต้ม · ${I('layers')} ${sc.piles} กอง</b>${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`;
     const st = s.stats[me];
-    $('#gStreak').textContent = st && st.streak >= 2 ? `🔥×${st.streak}` : '';
+    $('#gStreak').innerHTML = st && st.streak >= 2 ? `${I('fire')}×${st.streak}` : '';
     $('#gStreak').classList.toggle('hot', !!(st && st.streak >= 3));
     // คู่แข่ง (เรียงตามเข็มนาฬิกาจากเรา)
     let opp = '';
@@ -866,8 +867,8 @@
       const out = s.out.includes(i);
       const off = G.mode === 'online' && !x.bot && !isOnlineSeat(x.id);
       opp += `<div class="opp ${s.turn === i && s.phase === 'playing' ? 'turn' : ''} ${out ? 'done' : ''} ${off ? 'off' : ''}">
-        <div class="av">${x.bot ? '🤖' : '🙂'}</div><span class="nm">${esc(x.name)}</span>
-        <span class="cnt">${out ? '✅' : '🂠' + s.hands[i].length}</span><span class="osc">⭐${s.score[i].pts - (s.score[i].pen || 0)}</span></div>`;
+        <div class="av">${x.bot ? I('robot') : I('user')}</div><span class="nm">${esc(x.name)}</span>
+        <span class="cnt">${out ? I('check') : I('draw') + s.hands[i].length}</span><span class="osc">${I('star')}${s.score[i].pts - (s.score[i].pen || 0)}</span></div>`;
     }
     $('#gOpps').innerHTML = opp;
     // กระดาน: กองเรียงรอบวงห่างเท่ากัน (4–8 กอง)
@@ -892,10 +893,10 @@
     const hand = me >= 0 ? s.hands[me] : [];
     $('#gEye').classList.toggle('hide', !G.spectate);
     if (G.spectate) {
-      $('#gEye').textContent = G.eye ? '🙈' : '👁️';
+      $('#gEye').innerHTML = G.eye ? I('eyeoff') : I('eye');
       $('#gHand').innerHTML = G.eye
         ? `<div class="sphands">${s.seats.map((x, i) => `<div class="sph ${s.turn === i && s.phase === 'playing' ? 'turn' : ''}"><span class="nm">${esc(x.name)}</span><div class="cards">${s.hands[i].map(id => D().cardHTML(id, '', s.pts[id])).join('') || '<span class="mut">หมดมือ</span>'}</div></div>`).join('')}</div>`
-        : '<div class="mut" style="text-align:center;padding:10px">โหมดผู้ชม · กด 👁️ ด้านบนเพื่อดูการ์ดในมือผู้เล่นทุกคน</div>';
+        : '<div class="mut" style="text-align:center;padding:10px">โหมดผู้ชม · กด ' + I('eye') + ' ด้านบนเพื่อดูการ์ดในมือผู้เล่นทุกคน</div>';
     } else
     $('#gHand').innerHTML = hand.map((id, k) =>
       `<button class="hcard ${G.selected === id ? 'sel' : ''} ${must && id !== s.mustPlay ? 'lock' : ''} ${isNew ? 'deal' : ''}" data-card="${id}" style="${isNew ? `animation-delay:${k * 0.12}s` : ''}">${D().cardHTML(id, '', s.pts[id])}</button>`).join('');
@@ -906,12 +907,12 @@
     // ข้อความสถานะ
     const stEl = $('#gStatus');
     stEl.classList.toggle('me', myTurn);
-    if (s.phase === 'ended') stEl.textContent = '🏁 เกมจบแล้ว';
-    else if (G.spectate) stEl.textContent = `⏳ ตาของ ${s.seats[s.turn].name}…`;
-    else if (s.out.includes(me)) stEl.textContent = '🎉 คุณลงหมดมือแล้ว (+3 แต้ม) — รอเพื่อนเล่นจนครบรอบ';
-    else if (must) stEl.textContent = '🂠 จั่วได้ใบที่ลงได้แล้ว! ต้องลงใบที่ไฮไลต์ทันที';
-    else if (myTurn) stEl.textContent = G.selected === null ? '👉 ตาของคุณ! แตะเลือกการ์ด 1 ใบ (ถ้าไม่มีใบเท่ากัน กดจั่ว)' : '👉 แตะกองที่เท่ากัน (หรือลากการ์ดขึ้นไปวาง)';
-    else stEl.textContent = `⏳ ตาของ ${s.seats[s.turn].name}…`;
+    if (s.phase === 'ended') stEl.innerHTML = I('flag') + ' เกมจบแล้ว';
+    else if (G.spectate) stEl.innerHTML = `${I('hourglass')} ตาของ ${esc(s.seats[s.turn].name)}…`;
+    else if (s.out.includes(me)) stEl.innerHTML = I('flag') + ' คุณลงหมดมือแล้ว (+3 แต้ม) — รอเพื่อนเล่นจนครบรอบ';
+    else if (must) stEl.innerHTML = I('draw') + ' จั่วได้ใบที่ลงได้แล้ว! ต้องลงใบที่ไฮไลต์ทันที';
+    else if (myTurn) stEl.innerHTML = G.selected === null ? I('chev') + ' ตาของคุณ! แตะเลือกการ์ด 1 ใบ (ถ้าไม่มีใบเท่ากัน กดจั่ว)' : I('chev') + ' แตะกองที่เท่ากัน (หรือลากการ์ดขึ้นไปวาง)';
+    else stEl.innerHTML = `${I('hourglass')} ตาของ ${esc(s.seats[s.turn].name)}…`;
     fitBoard();
     updateTimer();
   }
@@ -973,16 +974,16 @@
     const cx = rc.left + rc.width / 2, cy = rc.top;
     if (res.ok) {
       Snd.ok();
-      floatText('+10 XP' + (res.fast ? ' ⚡+5' : ''), cx, cy);
-      toast('✅ ' + D().explainOk(card, res.top), 'ok');
+      floatText('+10 XP' + (res.fast ? ' ' + I('bolt') + '+5' : ''), cx, cy);
+      toast(I('check') + ' ' + D().explainOk(card, res.top), 'ok');
       if (res.collect) {
-        setTimeout(() => floatText(`🗂️ เก็บกอง ${sign(res.collect.sum)} แต้ม`, cx, cy + 40, res.collect.sum >= 0 ? '#fde68a' : '#fca5a5'), 300);
-        toast(`🗂️ เก็บกองได้ ${sign(res.collect.sum)} แต้ม (${res.collect.cards.map(c => sign(G.state.pts[c])).join(' ')})`, 'ok');
-      } else if (res.streak >= 3) setTimeout(() => floatText(`🔥 ถูกติดกัน ${res.streak}!`, cx, cy + 40, '#fb923c'), 250);
-      if (res.out) { Snd.win(); confetti(); toast('🎉 ลงหมดมือแล้ว +3 แต้ม! รอเพื่อนเล่นจนครบรอบ', 'ok'); }
+        setTimeout(() => floatText(`${I('layers')} เก็บกอง ${sign(res.collect.sum)} แต้ม`, cx, cy + 40, res.collect.sum >= 0 ? '#ffffff' : '#ff4d63'), 300);
+        toast(`${I('layers')} เก็บกองได้ ${sign(res.collect.sum)} แต้ม (${res.collect.cards.map(c => sign(G.state.pts[c])).join(' ')})`, 'ok');
+      } else if (res.streak >= 3) setTimeout(() => floatText(`${I('fire')} ถูกติดกัน ${res.streak}!`, cx, cy + 40, '#ff2d4a'), 250);
+      if (res.out) { Snd.win(); confetti(); toast(I('flag') + ' ลงหมดมือแล้ว +3 แต้ม! รอเพื่อนเล่นจนครบรอบ', 'ok'); }
     } else {
       Snd.bad();
-      floatText('❌ -1 แต้ม', cx, cy, '#ef4444');
+      floatText(I('wrong') + ' -1 แต้ม', cx, cy, '#ff4d63');
       logMistake(card, res.top, res.mistake);
       showExplain(card, res);
     }
@@ -1002,7 +1003,7 @@
     if (!res.ok) {
       Snd.bad();
       logMistake(res.card, res.top, res.mistake);
-      openModal(`<h2>❌ ยังมีใบที่ลงได้อยู่นะ</h2>
+      openModal(`<h2>${I('wrong')} ยังมีใบที่ลงได้อยู่นะ</h2>
         <p style="margin:0 0 8px">ในมือของคุณยังมีการ์ดอย่างน้อย 1 ใบ ที่เท่ากับการ์ดบนกองใดกองหนึ่ง ลองหาเองอีกครั้งในตาหน้า</p>
         <div class="exp"><div>ทำการ์ดแต่ละใบในมือให้เป็นอย่างต่ำ แล้วเทียบกับการ์ดบนทุกกอง</div><div>หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</div><div>การ์ดภาพ ให้นับจำนวนสิ่งของซ้ายและขวาก่อน</div></div>
         <p class="mut" style="margin:10px 0 0">${res.drew >= 0 ? 'จั่วโทษ 1 ใบ' : '(กองจั่วหมดแล้ว ไม่ต้องจั่ว)'} หัก 1 แต้ม และเสียตานี้</p>
@@ -1011,15 +1012,15 @@
       toast(`จั่ว ${res.drawn.length} ใบ ไม่เจอใบที่ลงได้ และกองจั่วหมดแล้ว — ผ่านตา`);
     } else {
       Snd.card();
-      toast(`🂠 จั่ว ${res.drawn.length} ใบ เจอใบที่ลงได้แล้ว! ลงใบที่ไฮไลต์ทันที`, 'ok');
+      toast(`${I('draw')} จั่ว ${res.drawn.length} ใบ เจอใบที่ลงได้แล้ว! ลงใบที่ไฮไลต์ทันที`, 'ok');
     }
   }
   function showExplain(card, res) {
-    openModal(`<h2>❌ ยังไม่เท่ากันนะ</h2>
+    openModal(`<h2>${I('wrong')} ยังไม่เท่ากันนะ</h2>
       <div class="vs">${D().cardHTML(card)}<span class="ne">≠</span>${D().cardHTML(res.top)}</div>
       <div class="exp">${res.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
       <p class="mut" style="margin:10px 0 0">การ์ดกลับเข้ามือ ${res.drew >= 0 ? '+ จั่วโทษ 1 ใบ' : '(กองจั่วหมดแล้ว ไม่ต้องจั่ว)'} หัก 1 แต้ม และเสียตานี้</p>
-      <p class="mut" style="margin:4px 0 0">💡 เคล็ดลับ: ทำให้เป็นอย่างต่ำ หรือคูณไขว้ a × d = b × c</p>
+      <p class="mut" style="margin:4px 0 0">${I('bulb')} เคล็ดลับ: ทำให้เป็นอย่างต่ำ หรือคูณไขว้ a × d = b × c</p>
       <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
   }
 
@@ -1078,19 +1079,19 @@
   /* ---------------- จบเกม ---------------- */
   function awardHTML(aw) {
     if (!aw) return '';
-    if (aw.guest) return `<div class="xpsum"><b>🙂 ผู้เยี่ยมชมไม่ได้รับ XP และเหรียญ</b><div class="mut" style="font-size:.9rem">สมัครสมาชิกหรือเข้าสู่ระบบด้วยชื่อผู้เล่นและรหัสผ่าน เพื่อสะสม XP</div></div>`;
+    if (aw.guest) return `<div class="xpsum"><b>${I('user')} ผู้เยี่ยมชมไม่ได้รับ XP และเหรียญ</b><div class="mut" style="font-size:.9rem">สมัครสมาชิกหรือเข้าสู่ระบบด้วยชื่อผู้เล่นและรหัสผ่าน เพื่อสะสม XP</div></div>`;
     return `<div class="xpsum"><div class="big">+${aw.xp} XP</div>
       ${aw.parts.filter(p => p[1] > 0).map(p => `<div class="ln"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
       ${(aw.notes || []).map(t => `<div class="ln"><span>${esc(t)}</span></div>`).join('')}
-      ${aw.levelUp ? `<div class="lvup" style="margin-top:6px;font-weight:700">⬆️ เลเวลอัป! ตอนนี้เลเวล ${aw.levelUp}</div>` : ''}
-      ${aw.badges.length ? `<div style="margin-top:6px">🎖️ ได้เหรียญใหม่</div><div class="newb">${aw.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
+      ${aw.levelUp ? `<div class="lvup" style="margin-top:6px;font-weight:700">${I('up')} เลเวลอัป! ตอนนี้เลเวล ${aw.levelUp}</div>` : ''}
+      ${aw.badges.length ? `<div style="margin-top:6px">${I('medal')} ได้เหรียญใหม่</div><div class="newb">${aw.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
   }
   function showEnd(s) {
     if (G.state !== s && G.state && G.state.gid !== s.gid) return;
     const me = G.mySeat, M = curMatch();
     const sg = v => (v > 0 ? '+' : '') + v;
     const medal = r => ['🥇', '🥈', '🥉'][r - 1] || r;
-    const nm = i => esc(s.seats[i].name) + (s.seats[i].bot ? ' 🤖' : '');
+    const nm = i => esc(s.seats[i].name) + (s.seats[i].bot ? ' ' + I('robot') : '');
     // ตารางเกมนี้
     const gameRows = s.order.map(i => {
       const f = s.final[i], r = s.ranks[i];
@@ -1109,17 +1110,17 @@
         ${ms.games.map(g => `<td>${g.final[i] ? g.final[i].total : 0}</td>`).join('')}<td><b>${ms.tot[i]}</b></td><td>${ms.piles[i]}</td></tr>`).join('');
       const standTable = `<div class="scroll"><table class="lbt"><tr><th>#</th><th>ชื่อ</th>${head}<th>รวม</th><th>กอง</th></tr>${rows}</table></div>`;
       const nextStarter = !isFinal ? esc(s.seats[(M.k + 1) % s.seats.length].name) : '';
-      title = isFinal ? (myRank === 1 ? '🏆 จบแมตช์ · คุณชนะ!' : `🏁 จบแมตช์ · คุณได้อันดับ ${myRank}`) : `🏁 จบเกมที่ ${M.k + 1} จาก ${M.n}`;
+      title = isFinal ? (myRank === 1 ? I('trophy') + ' จบแมตช์ · คุณชนะ!' : `${I('flag')} จบแมตช์ · คุณได้อันดับ ${myRank}`) : `${I('flag')} จบเกมที่ ${M.k + 1} จาก ${M.n}`;
       body = `<h3 style="margin:0 0 6px">ผลเกมนี้</h3>${gameTable}
         <h3 style="margin:14px 0 6px">${isFinal ? 'สรุปแมตช์' : 'คะแนนสะสม'}</h3>${standTable}
         ${!isFinal ? `<p class="mut" style="margin:6px 0 0">เกมถัดไป: <b>${nextStarter}</b> เป็นคนเริ่ม (แจกการ์ด)</p>` : ''}`;
     } else {
       myRank = s.ranks[me] || 0;
       const tie = s.order.filter(i => s.ranks[i] === 1).length > 1;
-      title = `🏁 จบเกม · ${myRank === 1 ? (tie ? 'คุณได้อันดับ 1 ร่วม! 🏆' : 'คุณชนะ! 🏆') : 'คุณได้อันดับ ' + myRank}`;
+      title = `${I('flag')} จบเกม · ${myRank === 1 ? (tie ? 'คุณได้อันดับ 1 ร่วม! ' + I('trophy') : 'คุณชนะ! ' + I('trophy')) : 'คุณได้อันดับ ' + myRank}`;
       body = gameTable;
     }
-    if (G.spectate) title = M ? (isFinal ? '🏁 จบแมตช์' : `🏁 จบเกมที่ ${M.k + 1} จาก ${M.n}`) : '🏁 จบเกม';
+    if (G.spectate) title = M ? (isFinal ? I('flag') + ' จบแมตช์' : `${I('flag')} จบเกมที่ ${M.k + 1} จาก ${M.n}`) : I('flag') + ' จบเกม';
     if (isFinal && myRank === 1 && !G.spectate) { Snd.win(); confetti(); }
     let acts;
     const host = isHostMe();
@@ -1127,10 +1128,10 @@
     const exitLbl = G.mode === 'solo' ? 'หน้าหลัก' : 'ออกจากห้อง';
     const tourRoom = G.mode === 'online' && G.room && G.room.tour;
     if (G.spectate) acts = `<button class="btn gh" id="eHome">ออกจากการชม</button><button class="btn sec" data-close>${M && !isFinal ? 'ชมเกมถัดไป' : 'ดูกระดาน'}</button>`;
-    else if (tourRoom) acts = M && !isFinal ? `<button class="btn sec" data-close>เกมที่ ${M.k + 2} จะเริ่มเองใน ${Math.round(TR.NEXT_GAME_MS / 1000)} วินาที</button>` : `<button class="btn" id="eHome">🏆 กลับหน้าทัวร์นาเมนต์</button>`;
-    else if (M && !isFinal) acts = `<button class="btn gh" id="eHome">${exitLbl}</button>` + (host ? `<button class="btn" id="eNext">▶ เกมถัดไป (${M.k + 2}/${M.n})</button>` : `<button class="btn sec" data-close>รอเจ้าของห้องเริ่มเกมถัดไป</button>`);
-    else if (G.mode === 'solo') acts = `<button class="btn gh" id="eHome">หน้าหลัก</button><button class="btn" id="eAgain">🔁 เล่นอีกครั้ง</button>`;
-    else if (host) acts = `<button class="btn gh" id="eHome">ออกจากห้อง</button><button class="btn" id="eAgain">🔁 เล่นอีกรอบ</button>`;
+    else if (tourRoom) acts = M && !isFinal ? `<button class="btn sec" data-close>เกมที่ ${M.k + 2} จะเริ่มเองใน ${Math.round(TR.NEXT_GAME_MS / 1000)} วินาที</button>` : `<button class="btn" id="eHome">${I('bracket')} กลับหน้าทัวร์นาเมนต์</button>`;
+    else if (M && !isFinal) acts = `<button class="btn gh" id="eHome">${exitLbl}</button>` + (host ? `<button class="btn" id="eNext">${I('play')} เกมถัดไป (${M.k + 2}/${M.n})</button>` : `<button class="btn sec" data-close>รอเจ้าของห้องเริ่มเกมถัดไป</button>`);
+    else if (G.mode === 'solo') acts = `<button class="btn gh" id="eHome">หน้าหลัก</button><button class="btn" id="eAgain">${I('repeat')} เล่นอีกครั้ง</button>`;
+    else if (host) acts = `<button class="btn gh" id="eHome">ออกจากห้อง</button><button class="btn" id="eAgain">${I('repeat')} เล่นอีกรอบ</button>`;
     else acts = `<button class="btn gh" id="eHome">ออกจากห้อง</button><button class="btn sec" data-close>รอเจ้าของห้องเริ่มรอบใหม่</button>`;
     const myKey = 'er_aw_' + (M ? M.id : s.gid);
     openModal(`<h2>${title}</h2>${body}
@@ -1147,32 +1148,32 @@
 
   /* ---------------- หน้าต่างอื่น ๆ ---------------- */
   function showHow() {
-    openModal(`<h2>📖 วิธีเล่น</h2><div class="howto"><ol>
+    openModal(`<h2>${I('book')} วิธีเล่น</h2><div class="howto"><ol>
       <li>ผู้เล่นคนแรก (เจ้าของห้อง) แจกการ์ดเริ่มจากตนเอง เวียนตามเข็มนาฬิกา คนละ 5 ใบ</li>
       <li>หงายการ์ดกลางวง 4–8 ใบตามที่ตั้งไว้ก่อนเริ่มเกม (ค่าเริ่มต้น 4 ใบ) ชุดละ 1 ใบ เกมใช้การ์ดเฉพาะชุดที่หงาย ชุดละ 10 ใบ การ์ดที่เหลือเป็นกองจั่วตรงกลาง</li>
       <li>การ์ดทุกใบมีแต้ม <b>1 ถึง 3</b> ตามความยาก (มุมซ้ายบนของการ์ด): ตัวเลขน้อย 1 แต้ม · ตัวเลขกลาง 2 แต้ม · ตัวเลขมากและการ์ดภาพ 3 แต้ม</li>
       <li>ผลัดกันเล่นตามเข็มนาฬิกา ถึงตาเรา เลือกการ์ด 1 ใบ วางบนกองที่เป็น <b>อัตราส่วนที่เท่ากัน</b></li>
-      <li>🗂️ <b>เก็บกอง</b> กองไหนมีการ์ดครบตามจำนวนที่ตั้งไว้ก่อนเริ่มเกม (3–8 ใบ ค่าเริ่มต้น 6 ใบ ดูได้จากตัวเลขใต้กอง เช่น 5/6) คนที่ลงใบสุดท้ายได้เก็บกอง ได้แต้มรวมทั้งกอง แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
+      <li>${I('layers')} <b>เก็บกอง</b> กองไหนมีการ์ดครบตามจำนวนที่ตั้งไว้ก่อนเริ่มเกม (3–8 ใบ ค่าเริ่มต้น 6 ใบ ดูได้จากตัวเลขใต้กอง เช่น 5/6) คนที่ลงใบสุดท้ายได้เก็บกอง ได้แต้มรวมทั้งกอง แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
       <li>ไม่มีใบไหนเท่ากับกองใดเลย → กด <b>"ไม่มีใบเท่ากัน – จั่ว"</b> จั่วจนเจอใบที่ลงได้ แล้วต้องลงใบนั้นทันที (ถ้ากองจั่วหมด = ผ่านตา)</li>
-      <li>❌ วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
+      <li>${I('wrong')} วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
       <li>มีคนลงหมดมือ → เล่นต่อจนครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม</li>
-      <li>🧮 <b>แต้มรวม</b> = แต้มกองที่เก็บได้ + หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง − แต้มโทษ · แต้มเท่ากัน เก็บกองได้มากกว่าชนะ</li>
-      <li>🔀 อัตราส่วนของทุกชุดและภาพบนการ์ด สุ่มใหม่ทุกเกม ต้องคิดทุกครั้ง จำไม่ได้</li>
-      <li>🏆 <b>โหมดแมตช์</b> (เลือกได้ทั้งเล่นเดี่ยวและในห้อง): เล่นเท่าจำนวนผู้เล่น ทุกคนได้เป็นคนเริ่มคนละครั้ง รวมแต้มทุกเกมหาผู้ชนะ</li>
+      <li>${I('calc')} <b>แต้มรวม</b> = แต้มกองที่เก็บได้ + หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง − แต้มโทษ · แต้มเท่ากัน เก็บกองได้มากกว่าชนะ</li>
+      <li>${I('shuffle')} อัตราส่วนของทุกชุดและภาพบนการ์ด สุ่มใหม่ทุกเกม ต้องคิดทุกครั้ง จำไม่ได้</li>
+      <li>${I('trophy')} <b>โหมดแมตช์</b> (เลือกได้ทั้งเล่นเดี่ยวและในห้อง): เล่นเท่าจำนวนผู้เล่น ทุกคนได้เป็นคนเริ่มคนละครั้ง รวมแต้มทุกเกมหาผู้ชนะ</li>
       <li>การ์ดภาพ: นับจำนวนสิ่งของซ้ายและขวา เช่น 🍎🍎 : 🍊🍊🍊 คือ 2 : 3</li></ol>
-      <p>💡 <b>เคล็ดลับ</b> ทำให้เป็นอย่างต่ำก่อน หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</p>
-      <p>⭐ <b>XP</b> (เฉพาะผู้ที่สมัครสมาชิกแล้ว) ลงถูก +10 · ลงภายใน 3 วินาที +5 · ถูกติดกัน 3 ครั้งขึ้นไปได้โบนัส · อันดับ 1/2/3 ได้ +50/+30/+20<br>
+      <p>${I('bulb')} <b>เคล็ดลับ</b> ทำให้เป็นอย่างต่ำก่อน หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</p>
+      <p>${I('star')} <b>XP</b> (เฉพาะผู้ที่สมัครสมาชิกแล้ว) ลงถูก +10 · ลงภายใน 3 วินาที +5 · ถูกติดกัน 3 ครั้งขึ้นไปได้โบนัส · อันดับ 1/2/3 ได้ +50/+30/+20<br>
       แล้วคูณตามคู่แข่ง (เฉลี่ยทุกคน): บอทง่าย ×0.5 · ปานกลาง ×1 · ยาก ×1.5 · เพื่อนจริง ×2 · เล่นกับบอทล้วนมีเพดาน XP ต่อวันตามที่ครูตั้ง</p></div>
       <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
   }
   function showBadges() {
-    if (!isStudent()) { openModal(`<h2>🎖️ เหรียญของฉัน</h2><p>ผู้เยี่ยมชมยังไม่มีเหรียญ สมัครสมาชิกหรือเข้าสู่ระบบ เพื่อสะสมเหรียญและ XP</p><div class="acts"><button class="btn" data-close>ปิด</button></div>`); return; }
-    openModal(`<h2>🎖️ เหรียญของฉัน (${BADGES.filter(b => P.badges[b.id]).length}/${BADGES.length})</h2>
+    if (!isStudent()) { openModal(`<h2>${I('medal')} เหรียญของฉัน</h2><p>ผู้เยี่ยมชมยังไม่มีเหรียญ สมัครสมาชิกหรือเข้าสู่ระบบ เพื่อสะสมเหรียญและ XP</p><div class="acts"><button class="btn" data-close>ปิด</button></div>`); return; }
+    openModal(`<h2>${I('medal')} เหรียญของฉัน (${BADGES.filter(b => P.badges[b.id]).length}/${BADGES.length})</h2>
       <div class="bgrid">${BADGES.map(b => `<div class="b ${P.badges[b.id] ? '' : 'lock'}"><div class="ic">${b.ic}</div><div class="t">${b.name}</div><div class="d">${b.desc}</div></div>`).join('')}</div>
       <div class="acts"><button class="btn" data-close>ปิด</button></div>`);
   }
   async function showBoard() {
-    openModal(`<h2>🏆 กระดานจัดอันดับ</h2><div id="lbList" class="mut">กำลังโหลด…</div>
+    openModal(`<h2>${I('trophy')} กระดานจัดอันดับ</h2><div id="lbList" class="mut">กำลังโหลด…</div>
       <div class="acts"><button class="btn" data-close>ปิด</button></div>`);
     if (!db || !uid) { $('#lbList').innerHTML = 'ต้องเชื่อมต่อ Firebase ก่อนจึงจะดูอันดับรวมได้'; return; }
     try {
@@ -1180,7 +1181,7 @@
       const rows = []; snap.forEach(c => { rows.push(Object.assign({ id: c.key }, c.val())); });
       rows.reverse();
       if (!rows.length) { $('#lbList').innerHTML = 'ยังไม่มีใครติดอันดับ — เล่นเกมแรกเลย!'; return; }
-      $('#lbList').innerHTML = `<table class="lbt"><tr><th>#</th><th>ชื่อ</th><th>Lv</th><th>XP</th><th>ชนะ</th><th>🎖️</th></tr>${rows.map((r, i) => `
+      $('#lbList').innerHTML = `<table class="lbt"><tr><th>#</th><th>ชื่อ</th><th>Lv</th><th>XP</th><th>ชนะ</th><th>${I('medal')}</th></tr>${rows.map((r, i) => `
         <tr class="${isStudent() && r.id === ACC.key ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${esc(r.player || r.name)}<div class="mut" style="font-size:.8rem">${esc(r.type === 'student' ? r.cls || '' : 'บุคคลทั่วไป')}</div></td><td>${levelOf(r.xp || 0).lv}</td><td>${r.xp || 0}</td><td>${r.wins || 0}</td><td>${Object.keys(r.badges || {}).length}</td></tr>`).join('')}</table>`;
     } catch (e) { $('#lbList').innerHTML = 'โหลดอันดับไม่ได้: ' + esc(e.message); }
   }
@@ -1190,7 +1191,7 @@
   const TOUR = { tid: null, ref: null, T: null, tick: null, clock: null };
   G.tourSkip = {};
   function tourPrompt() {
-    openModal(`<h2>🏟️ ทัวร์นาเมนต์</h2>
+    openModal(`<h2>${I('bracket')} ทัวร์นาเมนต์</h2>
       <p class="mut" style="margin:0 0 8px">ใส่รหัสทัวร์นาเมนต์ 6 หลักที่ครูให้ (หรือสแกน QR จากครู)</p>
       <input id="tCode" inputmode="numeric" maxlength="6" placeholder="รหัส 6 หลัก" style="font-size:1.6rem;text-align:center;letter-spacing:6px">
       <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="tGo">เปิดดู</button></div>`);
@@ -1227,19 +1228,19 @@
     const key = myTourKey(), joined = !!(key && T.players[key]);
     const n = TR.playerCount(T);
     const ST = { open: 'รับสมัคร', running: 'กำลังแข่ง', done: 'จบแล้ว' };
-    $('#tTitle').innerHTML = `<div class="ttl">🏟️ ${esc(T.name || 'ทัวร์นาเมนต์')}</div>
+    $('#tTitle').innerHTML = `<div class="ttl">${I('bracket')} ${esc(T.name || 'ทัวร์นาเมนต์')}</div>
       <div class="mut" style="font-size:.9rem">รหัส ${esc(TOUR.tid)} · ${TR.TYPE_TH[T.type] || ''} · <span class="ttag ${T.status === 'running' ? 'live' : T.status === 'done' ? 'done' : 'wait'}">${ST[T.status] || ''}</span></div>
       <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · การ์ดหงาย ${E.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
     let me = '';
     if (T.status === 'open') {
       me += `<div class="tbox"><b>ผู้สมัคร ${n}/${T.cap} คน</b> <span class="mut" style="font-size:.85rem">ครบแล้วระบบจัดตารางให้เอง รอบแรกเริ่มหลังครบ ${Math.round(TR.FIRST_MS / 1000)} วินาที</span>`;
-      if (!isStudent()) me += `<p style="margin:8px 0">ต้องเข้าสู่ระบบหรือสมัครสมาชิกก่อน จึงสมัครแข่งได้</p><button class="btn" id="tLogin">🔐 เข้าสู่ระบบ / สมัครสมาชิก</button>`;
-      else if (joined) me += `<p style="margin:8px 0">✅ คุณสมัครแข่งแล้ว รอให้ผู้สมัครครบ แล้วเปิดหน้านี้ค้างไว้ ระบบจะพาเข้าห้องแข่งเอง</p><button class="btn gh sm" id="tLeave">ยกเลิกการสมัคร</button>`;
-      else me += `<p style="margin:8px 0"></p><button class="btn" id="tJoin" ${n >= T.cap ? 'disabled' : ''}>${n >= T.cap ? 'ผู้สมัครเต็มแล้ว' : '✍️ สมัครแข่ง'}</button>`;
+      if (!isStudent()) me += `<p style="margin:8px 0">ต้องเข้าสู่ระบบหรือสมัครสมาชิกก่อน จึงสมัครแข่งได้</p><button class="btn" id="tLogin">${I('lock')} เข้าสู่ระบบ / สมัครสมาชิก</button>`;
+      else if (joined) me += `<p style="margin:8px 0">${I('check')} คุณสมัครแข่งแล้ว รอให้ผู้สมัครครบ แล้วเปิดหน้านี้ค้างไว้ ระบบจะพาเข้าห้องแข่งเอง</p><button class="btn gh sm" id="tLeave">ยกเลิกการสมัคร</button>`;
+      else me += `<p style="margin:8px 0"></p><button class="btn" id="tJoin" ${n >= T.cap ? 'disabled' : ''}>${n >= T.cap ? 'ผู้สมัครเต็มแล้ว' : I('pen') + ' สมัครแข่ง'}</button>`;
       me += `<div class="setcards" style="margin-top:8px">${Object.keys(T.players).sort((a, b) => (T.players[a].joinedAt || 0) - (T.players[b].joinedAt || 0)).map(k => `<span class="pool ${k === key ? 'mine' : ''}">${esc(T.players[k].name)}</span>`).join('')}</div></div>`;
     } else if (T.status === 'running' && joined) {
       const lm = TR.myLiveMatch(T, key);
-      if (lm) me += `<div class="tbox mine"><b>ถึงคิวแข่งของคุณแล้ว!</b> <button class="btn" id="tEnter" data-room="${lm.room}">▶ เข้าห้องแข่ง</button></div>`;
+      if (lm) me += `<div class="tbox mine"><b>ถึงคิวแข่งของคุณแล้ว!</b> <button class="btn" id="tEnter" data-room="${lm.room}">${I('play')} เข้าห้องแข่ง</button></div>`;
       else me += '<div class="tbox"><span class="mut">รอคิวแข่งรอบถัดไป · เปิดหน้านี้ค้างไว้ ระบบจะพาเข้าห้องแข่งเอง</span></div>';
       // ถึงคิวแล้ว พาเข้าห้องเอง (ยกเว้นเพิ่งกดออกจากห้องนั้น)
       if (lm && !G.mode && $('#sTour').classList.contains('on') && !G.tourSkip[lm.room]) { G.tourSkip[lm.room] = true; joinRoom(lm.room); }
@@ -1272,7 +1273,7 @@
         cur.players = ps;
         return cur;
       });
-      if (r.committed) toast(on ? '✅ สมัครแข่งแล้ว' : 'ยกเลิกการสมัครแล้ว', on ? 'ok' : '');
+      if (r.committed) toast(on ? I('check') + ' สมัครแข่งแล้ว' : 'ยกเลิกการสมัครแล้ว', on ? 'ok' : '');
       else if (why) toast(why, 'bad');
     } catch (e) { toast('ทำรายการไม่ได้: ' + esc(e.message), 'bad'); }
   }
@@ -1316,8 +1317,8 @@
   $('#lbTimer').onchange = () => { if (G.roomRef) G.roomRef.child('settings/turnTime').set(+$('#lbTimer').value || 0); };
   $('#lbPiles').onchange = () => { if (G.roomRef) G.roomRef.child('settings/piles').set(E.pilesOf($('#lbPiles').value)); };
   $('#lbCollect').onchange = () => { if (G.roomRef) G.roomRef.child('settings/collect').set(E.collectOf($('#lbCollect').value)); };
-  $('#gSound').textContent = Snd.on ? '🔊' : '🔇';
-  $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').textContent = Snd.on ? '🔊' : '🔇'; };
+  $('#gSound').innerHTML = Snd.on ? I('sound') : I('mute');
+  $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').innerHTML = Snd.on ? I('sound') : I('mute'); };
   $('#gExit').onclick = () => {
     if (G.spectate) return exitWatch();
     const playing = G.state && G.state.phase === 'playing';

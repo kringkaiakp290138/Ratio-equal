@@ -6,6 +6,7 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const C = window.RatioCards;
+  const I = n => `<i class="ico i-${n}"></i>`;   // ไอคอนเส้นแบน (css/icons.css)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const SIX_HOURS = 6 * 3600 * 1000;
 
@@ -31,20 +32,20 @@
       const fi = $('#dlgIn'); if (fi) { fi.focus(); fi.select(); } else $('#dlgOk').focus();
     });
   }
-  const ask = (title, html, ok, icon) => dlg({ icon: icon || '🗑️', title, html, ok: ok || 'ลบ', danger: true }).then(v => !!v);
-  const showCopy = (title, text) => dlg({ icon: '📋', title, html: 'กดค้างที่ข้อความแล้วเลือกคัดลอก', input: { value: text, readonly: true }, ok: 'ปิด', cancel: false });
+  const ask = (title, html, ok, icon) => dlg({ icon: icon || I('trash'), title, html, ok: ok || 'ลบ', danger: true }).then(v => !!v);
+  const showCopy = (title, text) => dlg({ icon: I('copy'), title, html: 'กดค้างที่ข้อความแล้วเลือกคัดลอก', input: { value: text, readonly: true }, ok: 'ปิด', cancel: false });
   function copyText(text, title) {
     (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(text) : Promise.reject())
-      .then(() => toast('📋 คัดลอกแล้ว'), () => showCopy(title || 'คัดลอกข้อความนี้', text));
+      .then(() => toast(I('copy') + ' คัดลอกแล้ว'), () => showCopy(title || 'คัดลอกข้อความนี้', text));
   }
   // บันทึกไม่สำเร็จ → บอกสาเหตุแทนการเงียบ
   function failMsg(e) {
     const m = String((e && (e.code || e.message)) || e);
-    return /permission/i.test(m) ? '⛔ ไม่มีสิทธิ์บันทึก: ตรวจกฎฐานข้อมูลใน Firebase ว่าใส่อีเมลครูครบทุกจุดแล้วกด Publish' : '⚠️ บันทึกไม่สำเร็จ: ' + esc(m);
+    return /permission/i.test(m) ? I('stop') + ' ไม่มีสิทธิ์บันทึก: ตรวจกฎฐานข้อมูลใน Firebase ว่าใส่อีเมลครูครบทุกจุดแล้วกด Publish' : I('warn') + ' บันทึกไม่สำเร็จ: ' + esc(m);
   }
   function save(promise, okMsg) {
     let fin = false;
-    const t = setTimeout(() => { if (!fin) toast('⏳ ยังบันทึกไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต'); }, 8000);
+    const t = setTimeout(() => { if (!fin) toast(I('hourglass') + ' ยังบันทึกไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต'); }, 8000);
     return Promise.resolve(promise).then(v => { fin = true; clearTimeout(t); if (okMsg) toast(okMsg); return true; },
       e => { fin = true; clearTimeout(t); toast(failMsg(e)); return false; });
   }
@@ -104,27 +105,27 @@
     const why = write
       ? `บัญชีที่เข้าสู่ระบบอยู่ (<b>${esc(email)}</b>) ยังไม่มีสิทธิ์บันทึกข้อมูล อีเมลครูในกฎฐานข้อมูลไม่ตรงกับอีเมลนี้ หรือยังไม่ได้กด Publish`
       : 'กฎฐานข้อมูลที่ Publish ไว้ยังเป็นรุ่นเก่า ยังไม่มีส่วนทัวร์นาเมนต์ (<code>tournaments</code>)';
-    box.innerHTML = `<h3>⛔ หลังบ้านยังบันทึกข้อมูลไม่ได้</h3>
+    box.innerHTML = `<h3>${I('stop')} หลังบ้านยังบันทึกข้อมูลไม่ได้</h3>
       <div>${why} ข้อมูลที่เพิ่ม เช่น ห้องเรียน ทัวร์นาเมนต์ ค่าตั้งค่า จะขึ้นมาแวบหนึ่งแล้วหายไป</div>
       <b>วิธีแก้</b>
       <ol>
-        <li>เปิด <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> เลือกโปรเจกต์ของเกมนี้</li>
+        <li>เปิด Firebase Console แล้วเลือกโปรเจกต์ของเกมนี้ <a class="btn gh sm" href="https://console.firebase.google.com/" target="_blank" rel="noopener">${I('share')} เปิด Firebase Console</a></li>
         <li>เมนูซ้าย Build → <b>Realtime Database</b> → แท็บ <b>Rules</b></li>
         <li>ลบกฎเดิมทั้งหมด แล้ววางเนื้อหาจากไฟล์ <code>database.rules.json</code> รุ่นล่าสุด</li>
-        <li>แทนคำว่า <code>TEACHER_EMAIL</code> ให้ครบทั้ง <b>8 จุด</b> ด้วยอีเมล <b>${esc(email)}</b> (ตัวพิมพ์เล็กทั้งหมด) <button class="btn gh sm" id="acCopy">📋 คัดลอกอีเมล</button></li>
+        <li>แทนคำว่า <code>TEACHER_EMAIL</code> ให้ครบทั้ง <b>8 จุด</b> ด้วยอีเมล <b>${esc(email)}</b> (ตัวพิมพ์เล็กทั้งหมด) <button class="btn gh sm" id="acCopy">${I('copy')} คัดลอกอีเมล</button></li>
         <li>กด <b>Publish</b> แล้วกลับมากดปุ่มด้านล่าง</li>
       </ol>
-      <button class="btn sm" id="acRetry">🔄 ตรวจสิทธิ์อีกครั้ง</button>
+      <button class="btn sm" id="acRetry">${I('refresh')} ตรวจสิทธิ์อีกครั้ง</button>
       <div class="mut" style="font-size:.8rem;margin-top:6px">รายละเอียด: ${esc(write || tour)}</div>`;
     box.classList.remove('hide');
     $('#acCopy').onclick = () => copyText(email, 'คัดลอกอีเมลนี้');
     $('#acRetry').onclick = async () => {
       await checkAccess(u);
-      if (box.classList.contains('hide')) { toast('✅ สิทธิ์ถูกต้องแล้ว บันทึกข้อมูลได้'); setTimeout(() => location.reload(), 1200); }
+      if (box.classList.contains('hide')) { toast(I('check') + ' สิทธิ์ถูกต้องแล้ว บันทึกข้อมูลได้'); setTimeout(() => location.reload(), 1200); }
     };
   }
   function permErr(e) {
-    toast('⚠️ อ่านข้อมูลไม่ได้: ' + esc(e.message) + '<br>ตรวจว่าใส่อีเมลครูในกฎฐานข้อมูล (Rules) ถูกต้อง');
+    toast(I('warn') + ' อ่านข้อมูลไม่ได้: ' + esc(e.message) + '<br>ตรวจว่าใส่อีเมลครูในกฎฐานข้อมูล (Rules) ถูกต้อง');
   }
 
   $('#aLogin').onclick = async () => {
@@ -151,8 +152,8 @@
     $('#roomRows').innerHTML = list.map(r => {
       const st = roomStatus(r);
       const m = r.members || {};
-      const ppl = Object.keys(m).map(id => `${m[id].online ? '🟢' : '🔴'} ${esc(m[id].name)}${id === r.host ? ' 👑' : ''}`)
-        .concat(Object.values(r.bots || {}).map(b => `🤖 ${esc(b.name)}`));
+      const ppl = Object.keys(m).map(id => `<i class="ico i-dot ${m[id].online ? 'on' : 'off'}"></i> ${esc(m[id].name)}${id === r.host ? ' ' + I('crown') : ''}`)
+        .concat(Object.values(r.bots || {}).map(b => `${I('robot')} ${esc(b.name)}`));
       let extra = '';
       if (r.game && r.game.phase === 'ended' && r.game.order) {
         const ord = Array.isArray(r.game.order) ? r.game.order : Object.values(r.game.order);
@@ -206,7 +207,7 @@
     });
   }
   $('#bdReset').onclick = async () => {
-    if (!(await ask('รีเซ็ตคะแนนทุกคน?', 'XP เหรียญ และสถิติของนักเรียนทุกคนจะหายไป <b>ย้อนกลับไม่ได้</b>', 'รีเซ็ต', '⚠️'))) return;
+    if (!(await ask('รีเซ็ตคะแนนทุกคน?', 'XP เหรียญ และสถิติของนักเรียนทุกคนจะหายไป <b>ย้อนกลับไม่ได้</b>', 'รีเซ็ต', I('warn')))) return;
     save(db.ref('profiles').remove(), 'รีเซ็ตแล้ว');
   };
 
@@ -250,7 +251,7 @@
   }
   $('#msRange').onchange = renderMistakes;
   $('#msClear').onclick = async () => {
-    if (!(await ask('ล้างข้อมูลความเข้าใจผิดทั้งหมด?', '<b>ย้อนกลับไม่ได้</b>', 'ล้างข้อมูล', '⚠️'))) return;
+    if (!(await ask('ล้างข้อมูลความเข้าใจผิดทั้งหมด?', '<b>ย้อนกลับไม่ได้</b>', 'ล้างข้อมูล', I('warn')))) return;
     save(db.ref('mistakes').remove(), 'ล้างข้อมูลแล้ว');
   };
 
@@ -322,25 +323,25 @@
     const ps = Object.keys(T.players).map(k => Object.assign({ k }, T.players[k])).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
     let qr = '';
     try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag(4, 2); } catch (e) { }
-    let h = `<div class="tools"><button class="btn gh sm" id="tdBack">← กลับรายการ</button></div>
+    let h = `<div class="tools"><button class="btn gh sm" id="tdBack">${I('back')} กลับรายการ</button></div>
       <div class="thead"><div class="qr">${qr}</div><div>
         <div class="mut">ให้นักเรียนสแกน QR หรือกดลิงก์ แล้วกดสมัครแข่ง (ต้องสมัครสมาชิกก่อน)</div>
         <div><b style="font-size:1.3rem">${esc(T.name)}</b> · ${TR.TYPE_TH[T.type]} · <span class="st ${T.status === 'running' ? 'playing' : T.status === 'done' ? 'ended' : 'lobby'}">${ST_T[T.status]}</span></div>
         <div>รหัสทัวร์ <span class="tcode">${openTid}</span></div>
         <div class="mut" style="font-size:.85rem;word-break:break-all">${esc(link)}</div>
-        <div class="tools" style="margin-top:8px"><button class="btn sec sm" id="tdCopy">📋 คัดลอกลิงก์</button>
-        ${T.status === 'open' ? `<button class="btn sm" id="tdStart" ${ps.length < 2 ? 'disabled' : ''}>▶ เริ่มแข่งเลยด้วยผู้สมัคร ${ps.length} คน</button>` : ''}</div>
+        <div class="tools" style="margin-top:8px"><button class="btn sec sm" id="tdCopy">${I('copy')} คัดลอกลิงก์</button>
+        ${T.status === 'open' ? `<button class="btn sm" id="tdStart" ${ps.length < 2 ? 'disabled' : ''}>${I('play')} เริ่มแข่งเลยด้วยผู้สมัคร ${ps.length} คน</button>` : ''}</div>
         <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'} · การ์ดหงาย ${window.RatioEngine.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${window.RatioEngine.collectOf(T.collect)} ใบ</div>
       </div></div>
       <h3>ผู้สมัคร ${ps.length}/${T.cap} คน</h3>
-      <div class="setcards" style="margin-bottom:10px">${ps.map(p => `<span class="pool">${esc(p.name)} <span class="mut" style="font-size:.8rem">${esc(p.cls || '')}</span>${T.status === 'open' ? ` <button class="btn gh sm" data-kick="${esc(p.k)}">✕</button>` : ''}</span>`).join('') || '<span class="mut">ยังไม่มีผู้สมัคร</span>'}</div>`;
-    h += TR.html(T, { now: Date.now(), watch: code => ` <a class="btn gh sm" href="${gameUrl()}?watch=${code}" target="_blank" rel="noopener">👁️ ชม</a>` });
+      <div class="setcards" style="margin-bottom:10px">${ps.map(p => `<span class="pool">${esc(p.name)} <span class="mut" style="font-size:.8rem">${esc(p.cls || '')}</span>${T.status === 'open' ? ` <button class="btn gh sm" data-kick="${esc(p.k)}" title="เอาออก" aria-label="เอาออก">${I('close')}</button>` : ''}</span>`).join('') || '<span class="mut">ยังไม่มีผู้สมัคร</span>'}</div>`;
+    h += TR.html(T, { now: Date.now(), watch: code => ` <a class="btn gh sm" href="${gameUrl()}?watch=${code}" target="_blank" rel="noopener">${I('eye')} ชม</a>` });
     $('#tourDetail').innerHTML = h;
     $('#tdBack').onclick = closeTour;
     $('#tdCopy').onclick = () => copyText(link, 'คัดลอกลิงก์ทัวร์นาเมนต์');
     const st = $('#tdStart');
     if (st) st.onclick = async () => {
-      if (!(await dlg({ icon: '▶', title: `เริ่มแข่งด้วยผู้สมัคร ${ps.length} คน?`, html: 'หลังเริ่มแล้วจะรับสมัครเพิ่มไม่ได้', ok: 'เริ่มแข่ง' }))) return;
+      if (!(await dlg({ icon: I('play'), title: `เริ่มแข่งด้วยผู้สมัคร ${ps.length} คน?`, html: 'หลังเริ่มแล้วจะรับสมัครเพิ่มไม่ได้', ok: 'เริ่มแข่ง' }))) return;
       await db.ref('tournaments/' + openTid).transaction(cur => { if (!cur) return; const X = TR.normalize(cur); if (X.status !== 'open') return; const out = TR.start(X, Date.now()); return out ? JSON.parse(JSON.stringify(out)) : undefined; });
     };
     $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('เอาผู้เล่นคนนี้ออกจากรายการ?', '', 'เอาออก')) save(db.ref(`tournaments/${openTid}/players/${b.dataset.kick}`).remove()); });
@@ -351,7 +352,7 @@
   const clsSorted = () => Object.keys(classes).sort((a, b) => String(classes[a].name).localeCompare(String(classes[b].name), 'th'));
   function renderClassSelects() {
     const ids = clsSorted();
-    $('#rsClasses').innerHTML = ids.length ? ids.map(id => `<span class="pool">${esc(classes[id].name)} <button class="btn gh sm" data-delcls="${esc(id)}" title="ลบห้อง">✕</button></span>`).join('')
+    $('#rsClasses').innerHTML = ids.length ? ids.map(id => `<span class="pool">${esc(classes[id].name)} <button class="btn gh sm" data-delcls="${esc(id)}" title="ลบห้อง" aria-label="ลบห้อง">${I('close')}</button></span>`).join('')
       : '<p class="mut">ยังไม่มีห้อง กด "+ เพิ่มห้อง" เช่น ม.1/1 ม.1/2 นักเรียนจะเลือกห้องได้ตอนสมัคร</p>';
     $$('[data-delcls]').forEach(b => b.onclick = async () => {
       const c = classes[b.dataset.delcls];
@@ -365,10 +366,10 @@
     $('#bdCls').value = kb; $('#plCls').value = kp;
   }
   $('#rsAddCls').onclick = async () => {
-    const name = await dlg({ icon: '🏫', title: 'เพิ่มห้องเรียน', html: 'นักเรียนจะเลือกห้องนี้ได้ตอนสมัครสมาชิก', input: { placeholder: 'เช่น ม.1/1' }, ok: 'เพิ่มห้อง' });
+    const name = await dlg({ icon: I('school'), title: 'เพิ่มห้องเรียน', html: 'นักเรียนจะเลือกห้องนี้ได้ตอนสมัครสมาชิก', input: { placeholder: 'เช่น ม.1/1' }, ok: 'เพิ่มห้อง' });
     if (!name) return;
     if (Object.values(classes).some(c => c.name === name)) return toast('มีห้อง ' + esc(name) + ' แล้ว');
-    save(db.ref('classes/c' + Date.now().toString(36)).set({ name, createdAt: Date.now() }), '✅ เพิ่มห้อง ' + esc(name) + ' แล้ว');
+    save(db.ref('classes/c' + Date.now().toString(36)).set({ name, createdAt: Date.now() }), I('check') + ' เพิ่มห้อง ' + esc(name) + ' แล้ว');
   };
   function renderPlayers() {
     const ft = $('#plType').value, fc = $('#plCls').value;

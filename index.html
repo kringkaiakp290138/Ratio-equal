@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>เกมการ์ดอัตราส่วนที่เท่ากัน</title>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/theme-hud.css">
+  <link rel="stylesheet" href="css/icons.css">
+  <link rel="stylesheet" href="css/theme-esports.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -30,15 +31,15 @@
       </div>
       <div id="profileCard" class="profile"></div>
       <div class="grid2">
-        <button class="btn" id="bSolo">🤖 เล่นเดี่ยวกับบอท</button>
-        <button class="btn cy" id="bCreate">👥 สร้างห้อง</button>
-        <button class="btn cy" id="bJoin">🔑 เข้าห้องด้วยรหัส</button>
-        <button class="btn sec" id="bBoard">🏆 กระดานอันดับ</button>
-        <button class="btn sec" id="bBadges">🎖️ เหรียญของฉัน</button>
-        <button class="btn sec" id="bHow">📖 วิธีเล่น</button>
+        <button class="btn" id="bSolo"><i class="ico i-robot"></i> เล่นเดี่ยวกับบอท</button>
+        <button class="btn cy" id="bCreate"><i class="ico i-users"></i> สร้างห้อง</button>
+        <button class="btn cy" id="bJoin"><i class="ico i-key"></i> เข้าห้องด้วยรหัส</button>
+        <button class="btn sec" id="bBoard"><i class="ico i-trophy"></i> กระดานอันดับ</button>
+        <button class="btn sec" id="bBadges"><i class="ico i-medal"></i> เหรียญของฉัน</button>
+        <button class="btn sec" id="bHow"><i class="ico i-book"></i> วิธีเล่น</button>
       </div>
-      <button class="btn full tourbtn" id="bTour">🏟️ ทัวร์นาเมนต์ (ใส่รหัสจากครู)</button>
-      <button class="btn sec full" id="bAdmin" style="margin-top:10px" onclick="location.href='admin.html'">🔧 ระบบหลังบ้าน (สำหรับครู)</button>
+      <button class="btn full tourbtn" id="bTour"><i class="ico i-bracket"></i> ทัวร์นาเมนต์ (ใส่รหัสจากครู)</button>
+      <button class="btn sec full" id="bAdmin" style="margin-top:10px" onclick="location.href='admin.html'"><i class="ico i-wrench"></i> ระบบหลังบ้าน (สำหรับครู)</button>
       <div id="netStatus" class="net"><span class="dot"></span><span>กำลังเชื่อมต่อ…</span></div>
     </div>
 
@@ -67,43 +68,43 @@
         <div id="lbQR" class="qr" title="สแกนเพื่อเข้าห้อง"></div>
         <div class="shareside">
           <div class="mut" style="font-size:.9rem">ให้เพื่อนสแกน QR หรือส่งลิงก์ กดแล้วเข้าห้องนี้ได้ทันที ไม่ต้องพิมพ์รหัส</div>
-          <button class="btn cy" id="lbShare">📤 แชร์ลิงก์ให้เพื่อน</button>
-          <button class="btn gh" id="lbCopy">📋 คัดลอกลิงก์</button>
+          <button class="btn cy" id="lbShare"><i class="ico i-share"></i> แชร์ลิงก์ให้เพื่อน</button>
+          <button class="btn gh" id="lbCopy"><i class="ico i-copy"></i> คัดลอกลิงก์</button>
         </div>
       </div>
       <div id="lbSeats" class="seats"></div>
       <div id="lbHost" class="hostctl">
         <div>
-          <label for="lbMode">🏆 รูปแบบการเล่น</label>
+          <label for="lbMode"><i class="ico i-pad"></i> รูปแบบการเล่น</label>
           <select id="lbMode">
             <option value="single">เกมเดียว</option>
             <option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option>
           </select>
         </div>
         <div>
-          <label for="lbTimer">⏱️ จับเวลาต่อตา (หมดเวลา จั่วโทษ 1 ใบ)</label>
+          <label for="lbTimer"><i class="ico i-clock"></i> จับเวลาต่อตา (หมดเวลา จั่วโทษ 1 ใบ)</label>
           <select id="lbTimer"></select>
         </div>
         <div>
-          <label for="lbPiles">🃏 จำนวนการ์ดหงายกลางวง</label>
+          <label for="lbPiles"><i class="ico i-cards"></i> จำนวนการ์ดหงายกลางวง</label>
           <select id="lbPiles"></select>
         </div>
         <div>
-          <label for="lbCollect">🗂️ เก็บกองได้เมื่อการ์ดในกอง</label>
+          <label for="lbCollect"><i class="ico i-layers"></i> เก็บกองได้เมื่อการ์ดในกอง</label>
           <select id="lbCollect"></select>
         </div>
         <div>
-          <label for="lbBotLv">🤖 เพิ่มบอท</label>
+          <label for="lbBotLv"><i class="ico i-robot"></i> เพิ่มบอท</label>
           <div class="row">
             <select id="lbBotLv">
               <option value="easy">ระดับง่าย</option>
               <option value="medium">ระดับปานกลาง</option>
               <option value="hard">ระดับยาก</option>
             </select>
-            <button class="btn sec" id="lbAddBot" style="flex:none">+ เพิ่มบอท</button>
+            <button class="btn sec" id="lbAddBot" style="flex:none"><i class="ico i-plus"></i> เพิ่มบอท</button>
           </div>
         </div>
-        <button class="btn full" id="lbStart">▶ เริ่มเกม (แจกการ์ด)</button>
+        <button class="btn full" id="lbStart"><i class="ico i-play"></i> เริ่มเกม (แจกการ์ด)</button>
       </div>
       <p id="lbWait" class="mut" style="text-align:center">รอเจ้าของห้องเริ่มเกม…</p>
       <button class="btn gh full" id="lbLeave">ออกจากห้อง</button>
@@ -113,7 +114,7 @@
   <!-- ===== ทัวร์นาเมนต์ ===== -->
   <section id="sTour" class="screen">
     <div class="panel tourpanel">
-      <div class="tools"><button class="btn gh sm" id="tBack">← หน้าหลัก</button></div>
+      <div class="tools"><button class="btn gh sm" id="tBack"><i class="ico i-back"></i> หน้าหลัก</button></div>
       <div id="tTitle"></div>
       <div id="tMe"></div>
       <div id="tBody"></div>
@@ -123,17 +124,17 @@
   <!-- ===== โต๊ะเกม ===== -->
   <section id="sGame" class="screen">
     <div class="topbar">
-      <button class="btn gh sm" id="gExit" title="ออก">✕</button>
+      <button class="btn gh sm" id="gExit" title="ออก" aria-label="ออก"><i class="ico i-close"></i></button>
       <div id="gInfo" class="ginfo"></div>
       <div id="gStreak" class="streak"></div>
-      <button class="btn gh sm hide" id="gEye" title="แสดง/ซ่อนการ์ดในมือผู้เล่น">👁️</button>
-      <button class="btn gh sm" id="gSound" title="เสียง">🔊</button>
-      <button class="btn gh sm" id="gHelp" title="วิธีเล่น">?</button>
+      <button class="btn gh sm hide" id="gEye" title="แสดง/ซ่อนการ์ดในมือผู้เล่น" aria-label="แสดง/ซ่อนการ์ดในมือผู้เล่น"><i class="ico i-eye"></i></button>
+      <button class="btn gh sm" id="gSound" title="เสียง" aria-label="เสียง"><i class="ico i-sound"></i></button>
+      <button class="btn gh sm" id="gHelp" title="วิธีเล่น" aria-label="วิธีเล่น"><i class="ico i-book"></i></button>
     </div>
     <div class="timer"><i id="gTimer"></i></div>
     <div id="gOpps" class="opps"></div>
     <div class="boardwrap" id="gWrap"><div class="board" id="gBoard"></div></div>
-    <div class="statusrow"><div id="gStatus" class="status"></div><button class="btn cy sm hide" id="gDraw">🂠 ไม่มีใบเท่ากัน – จั่ว</button><button class="btn red sm hide" id="gSkip">⏭ ข้ามตา</button></div>
+    <div class="statusrow"><div id="gStatus" class="status"></div><button class="btn cy sm hide" id="gDraw"><i class="ico i-draw"></i> ไม่มีใบเท่ากัน – จั่ว</button><button class="btn red sm hide" id="gSkip"><i class="ico i-skip"></i> ข้ามตา</button></div>
     <div id="gHand" class="hand"></div>
   </section>
 
