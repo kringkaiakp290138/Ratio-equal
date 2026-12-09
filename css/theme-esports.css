@@ -351,6 +351,7 @@ a.btn.full { display: flex; width: 100%; }
 .lbt tr.me { background: var(--grad); }
 .lbt tr.me td { background: transparent; color: var(--on-acc); }
 .lbt tr.me td .mut { color: rgba(42, 20, 5, .75); }
+.lbt tr.me td .sub { color: rgba(42, 20, 5, .8); }
 
 /* toast: กระจก แถบสีซ้าย เงานุ่ม */
 .toast { color: var(--white); border: 0; border-radius: 0; font-family: var(--fu); font-weight: 600; text-align: left; padding: 10px 16px 10px 20px;

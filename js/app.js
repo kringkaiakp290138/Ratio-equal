@@ -1110,19 +1110,21 @@
     const gameRows = s.order.map(i => {
       const f = s.final[i], r = s.ranks[i];
       const end = f.left ? `ค้างมือ ${f.left} ใบ ${sg(f.bonus)}` : `หมดมือ ${sg(f.bonus)}`;
-      return `<tr class="${i === me ? 'me' : ''}"><td>${medal(r)}</td><td>${nm(i)}</td>
-        <td>${f.piles} กอง ${sg(f.pile)}</td><td>${end}</td><td>${f.pen ? '-' + f.pen : '0'}</td><td><b>${f.total}</b></td></tr>`;
+      // จอแคบ: ซ่อนคอลัมน์รายละเอียด (.dcol) แล้วแสดงรายละเอียดเป็นบรรทัดเล็กใต้ชื่อ (.sub) แทน ตารางจึงพอดีจอ
+      const sub = `เก็บ ${f.piles} กอง ${sg(f.pile)} · ${end}${f.pen ? ' · โทษ -' + f.pen : ''}`;
+      return `<tr class="${i === me ? 'me' : ''}"><td>${medal(r)}</td><td class="nmc">${nm(i)}<div class="sub">${sub}</div></td>
+        <td class="dcol">${f.piles} กอง ${sg(f.pile)}</td><td class="dcol">${end}</td><td class="dcol">${f.pen ? '-' + f.pen : '0'}</td><td><b>${f.total}</b></td></tr>`;
     }).join('');
-    const gameTable = `<div class="scroll"><table class="lbt"><tr><th>#</th><th>ชื่อ</th><th>เก็บกอง</th><th>จบเกม</th><th>โทษ</th><th>รวม</th></tr>${gameRows}</table></div>`;
+    const gameTable = `<div class="scroll"><table class="lbt endt"><tr><th>#</th><th>ชื่อ</th><th class="dcol">เก็บกอง</th><th class="dcol">จบเกม</th><th class="dcol">โทษ</th><th>รวม</th></tr>${gameRows}</table></div>`;
     let title, body, isFinal = true, myRank;
     if (M) {
       const ms = matchStanding(M, s);
       isFinal = M.k >= M.n - 1;
       myRank = ms.ranks[me];
-      const head = ms.games.map((_, k) => `<th>เกม ${k + 1}</th>`).join('');
-      const rows = ms.order.map(i => `<tr class="${i === me ? 'me' : ''}"><td>${medal(ms.ranks[i])}</td><td>${nm(i)}</td>
-        ${ms.games.map(g => `<td>${g.final[i] ? g.final[i].total : 0}</td>`).join('')}<td><b>${ms.tot[i]}</b></td><td>${ms.piles[i]}</td></tr>`).join('');
-      const standTable = `<div class="scroll"><table class="lbt"><tr><th>#</th><th>ชื่อ</th>${head}<th>รวม</th><th>กอง</th></tr>${rows}</table></div>`;
+      const head = ms.games.map((_, k) => `<th class="dcol">เกม ${k + 1}</th>`).join('');
+      const rows = ms.order.map(i => `<tr class="${i === me ? 'me' : ''}"><td>${medal(ms.ranks[i])}</td><td class="nmc">${nm(i)}<div class="sub">${ms.games.map((g, k) => `เกม ${k + 1}: ${g.final[i] ? g.final[i].total : 0}`).join(' · ')}</div></td>
+        ${ms.games.map(g => `<td class="dcol">${g.final[i] ? g.final[i].total : 0}</td>`).join('')}<td><b>${ms.tot[i]}</b></td><td>${ms.piles[i]}</td></tr>`).join('');
+      const standTable = `<div class="scroll"><table class="lbt endt"><tr><th>#</th><th>ชื่อ</th>${head}<th>รวม</th><th>กอง</th></tr>${rows}</table></div>`;
       const nextStarter = !isFinal ? esc(s.seats[(M.k + 1) % s.seats.length].name) : '';
       title = isFinal ? (myRank === 1 ? I('trophy') + ' จบแมตช์ · คุณชนะ!' : `${I('flag')} จบแมตช์ · คุณได้อันดับ ${myRank}`) : `${I('flag')} จบเกมที่ ${M.k + 1} จาก ${M.n}`;
       body = `<h3 style="margin:0 0 6px">ผลเกมนี้</h3>${gameTable}
