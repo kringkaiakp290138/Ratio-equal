@@ -2,7 +2,7 @@
    กลไกเกม (ใช้ร่วมกันทั้งโหมดเดี่ยวและออนไลน์) — กติกา "เก็บกอง"
    - แจกคนละ 5 ใบ, หงายกลางวง 8 ทิศ ชุดละ 1 ใบ
    - การ์ดมีแต้ม 1 ถึง 3 ตามความยาก (คงที่): ตัวเลขคูณ 1–2 = 1 แต้ม, คูณ 3–5 = 2 แต้ม, คูณ 6–10 และการ์ดภาพ = 3 แต้ม
-   - กองครบ 6 ใบ → คนลงใบที่ 6 เก็บกอง ได้แต้มรวม 6 ใบ แล้วเปิดใบใหม่จากกองจั่ว
+   - กองครบตามจำนวนที่ตั้งก่อนเริ่มเกม (3–8 ใบ ค่าเริ่มต้น 6) → คนลงใบสุดท้ายเก็บกอง ได้แต้มรวมทั้งกอง แล้วเปิดใบใหม่จากกองจั่ว
    - ไม่มีใบเท่ากัน → กด "จั่ว" เอง จั่วจนเจอแล้วต้องลงใบนั้นทันที
      (กดทั้งที่มีใบลงได้ = ผิด: จั่วโทษ 1 ใบ เสียตา)
    - มีคนลงหมดมือ → เล่นต่อให้ครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม
@@ -16,7 +16,8 @@
   const C = g.RatioCards;
   const HAND = 5;
   const PILES = 8;
-  const COLLECT = 6;
+  const COLLECT = 6, COLLECT_MIN = 3, COLLECT_MAX = 8;
+  const collectOf = v => { v = Math.round(+v); return v >= COLLECT_MIN && v <= COLLECT_MAX ? v : COLLECT; };
   const OUT_BONUS = 3;
   // แต้มตามตำแหน่งการ์ดในชุด (ใบที่ 1–8 = ตัวเลขคูณ 1,2,3,4,5,6,8,10 · ใบที่ 9–10 = การ์ดภาพ)
   const PTS_BY_INDEX = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3];
@@ -59,6 +60,7 @@
     s.ranks = arr(s.ranks);
     s.order = arr(s.order);
     s.turnTime = s.turnTime || 0;
+    s.collect = collectOf(s.collect);
     s.seq = s.seq || 0;
     s.passStreak = s.passStreak || 0;
     s.endRound = !!s.endRound;
@@ -86,7 +88,7 @@
       phase: 'playing',
       seats: seats.map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' })),
       hands, piles, draw: pile, pts, bases: setup.bases, pics: setup.pics,
-      start, turn: start, turnSeq: 1, turnStart: now, turnTime: opts.turnTime || 0,
+      start, turn: start, turnSeq: 1, turnStart: now, turnTime: opts.turnTime || 0, collect: collectOf(opts.collect),
       out: [], endRound: false, passStreak: 0, mustPlay: -1,
       stats: seats.map(ZERO), score: seats.map(() => ({ pts: 0, piles: 0, pen: 0 })),
       final: null, ranks: [], order: [],
@@ -165,7 +167,7 @@
       if (D.byId(card).pic) st.pic++;
       if (fast) st.fast++;
       let collect = null;
-      if (s.piles[pile].length >= COLLECT) {
+      if (s.piles[pile].length >= s.collect) {
         const got = s.piles[pile].slice();
         const sum = got.reduce((a, c) => a + s.pts[c], 0);
         s.score[seat].pts += sum; s.score[seat].piles++; st.collects++;
@@ -262,8 +264,8 @@
       const len = s.piles[x.pile].length + 1;
       const sum = pileSum(s, x.pile) + s.pts[x.card];
       let v;
-      if (len >= COLLECT) v = sum;
-      else if (level === 'hard') v = (len === COLLECT - 1 ? -Math.max(0, sum + 1) * 0.7 : 0) - s.pts[x.card] * 0.3;
+      if (len >= s.collect) v = sum;
+      else if (level === 'hard') v = (len === s.collect - 1 ? -Math.max(0, sum + 1) * 0.7 : 0) - s.pts[x.card] * 0.3;
       else v = 0;
       v += Math.random() * 0.2;
       if (v > bv) { bv = v; best = x; }
@@ -277,7 +279,7 @@
   }
 
   g.RatioEngine = {
-    HAND, PILES, COLLECT, OUT_BONUS, PENALTY, DIRS, FAST_MS,
+    HAND, PILES, COLLECT, COLLECT_MIN, COLLECT_MAX, collectOf, OUT_BONUS, PENALTY, DIRS, FAST_MS,
     deck, normalize, newGame, play, claimNone, timeout, skip, botMove, botDelay, moves, pileSum, topOf, shuffle
   };
 })(typeof window !== 'undefined' ? window : globalThis);

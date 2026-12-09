@@ -13,6 +13,41 @@
     const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = msg;
     $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3000);
   }
+  // ---------- กล่องข้อความแบบเดียวกับหน้าเกม (แทน confirm / prompt ของเบราว์เซอร์) ----------
+  // dlg({ icon, title, html, input: { value, placeholder, readonly }, ok, cancel, danger }) → Promise<string|true|null>
+  function dlg(o) {
+    return new Promise(res => {
+      const inp = o.input ? `<input id="dlgIn" value="${esc(o.input.value || '')}" placeholder="${esc(o.input.placeholder || '')}" ${o.input.readonly ? 'readonly' : ''} maxlength="60" style="margin-top:6px">` : '';
+      $('#mbox').innerHTML = `<h2>${o.icon || ''} ${esc(o.title)}</h2>${o.html ? `<p class="mut" style="margin:0 0 6px">${o.html}</p>` : ''}${inp}
+        <div class="acts">${o.cancel === false ? '' : `<button class="btn gh" id="dlgNo">${esc(o.cancel || 'ยกเลิก')}</button>`}<button class="btn ${o.danger ? 'red' : ''}" id="dlgOk">${esc(o.ok || 'ตกลง')}</button></div>`;
+      const box = $('#modal'); box.classList.add('on');
+      const done = v => { box.classList.remove('on'); box.onclick = null; document.removeEventListener('keydown', key); res(v); };
+      const ok = () => done(o.input ? $('#dlgIn').value.trim() : true);
+      const key = e => { if (e.key === 'Escape') done(null); else if (e.key === 'Enter') ok(); };
+      document.addEventListener('keydown', key);
+      box.onclick = e => { if (e.target === box) done(null); };
+      $('#dlgOk').onclick = ok;
+      const no = $('#dlgNo'); if (no) no.onclick = () => done(null);
+      const fi = $('#dlgIn'); if (fi) { fi.focus(); fi.select(); } else $('#dlgOk').focus();
+    });
+  }
+  const ask = (title, html, ok, icon) => dlg({ icon: icon || '🗑️', title, html, ok: ok || 'ลบ', danger: true }).then(v => !!v);
+  const showCopy = (title, text) => dlg({ icon: '📋', title, html: 'กดค้างที่ข้อความแล้วเลือกคัดลอก', input: { value: text, readonly: true }, ok: 'ปิด', cancel: false });
+  function copyText(text, title) {
+    (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(text) : Promise.reject())
+      .then(() => toast('📋 คัดลอกแล้ว'), () => showCopy(title || 'คัดลอกข้อความนี้', text));
+  }
+  // บันทึกไม่สำเร็จ → บอกสาเหตุแทนการเงียบ
+  function failMsg(e) {
+    const m = String((e && (e.code || e.message)) || e);
+    return /permission/i.test(m) ? '⛔ ไม่มีสิทธิ์บันทึก: ตรวจกฎฐานข้อมูลใน Firebase ว่าใส่อีเมลครูครบทุกจุดแล้วกด Publish' : '⚠️ บันทึกไม่สำเร็จ: ' + esc(m);
+  }
+  function save(promise, okMsg) {
+    let fin = false;
+    const t = setTimeout(() => { if (!fin) toast('⏳ ยังบันทึกไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต'); }, 8000);
+    return Promise.resolve(promise).then(v => { fin = true; clearTimeout(t); if (okMsg) toast(okMsg); return true; },
+      e => { fin = true; clearTimeout(t); toast(failMsg(e)); return false; });
+  }
   function levelOf(xp) { let lv = 1; while (xp >= 50 * lv * (lv + 1)) lv++; return lv; }
   function thaiTime(ms) { return ms ? new Date(ms).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-'; }
 
@@ -46,8 +81,10 @@
     $('#vLogin').classList.toggle('hide', !!teacher);
     $('#vDash').classList.toggle('hide', !teacher);
     db.ref('rooms').off(); db.ref('profiles').off(); db.ref('mistakes').off(); db.ref('classes').off(); db.ref('config').off(); db.ref('tournaments').off();
+    $('#aCheck').classList.add('hide');
     if (!teacher) return;
     $('#aWho').textContent = u.email;
+    checkAccess(u);
     db.ref('rooms').on('value', s => { rooms = s.val() || {}; renderRooms(); renderKpi(); }, permErr);
     db.ref('profiles').on('value', s => { profiles = s.val() || {}; renderBoard(); renderPlayers(); renderKpi(); }, permErr);
     db.ref('mistakes').on('value', s => { mistakes = s.val() || {}; renderMistakes(); }, permErr);
@@ -55,6 +92,37 @@
     db.ref('tournaments').on('value', s => { tours = s.val() || {}; renderTours(); }, permErr);
     db.ref('config').on('value', s => { const v = s.val() || {}; $('#setCap').value = typeof v.soloCap === 'number' ? v.soloCap : 300; }, permErr);
   });
+  // ตรวจสิทธิ์ของบัญชีครูทันทีที่เข้าสู่ระบบ: ถ้ากฎฐานข้อมูลไม่ตรง ข้อมูลที่เพิ่มจะ "ขึ้นมาแล้วหายไป"
+  async function checkAccess(u) {
+    const email = String(u.email || '').toLowerCase();
+    const err = e => String((e && (e.code || e.message)) || e);
+    let write = '', tour = '';
+    try { await db.ref('config/adminCheck').set({ email, at: firebase.database.ServerValue.TIMESTAMP }); } catch (e) { write = err(e); }
+    try { await db.ref('tournaments').limitToFirst(1).once('value'); } catch (e) { tour = err(e); }
+    const box = $('#aCheck');
+    if (!write && !tour) { box.classList.add('hide'); return; }
+    const why = write
+      ? `บัญชีที่เข้าสู่ระบบอยู่ (<b>${esc(email)}</b>) ยังไม่มีสิทธิ์บันทึกข้อมูล อีเมลครูในกฎฐานข้อมูลไม่ตรงกับอีเมลนี้ หรือยังไม่ได้กด Publish`
+      : 'กฎฐานข้อมูลที่ Publish ไว้ยังเป็นรุ่นเก่า ยังไม่มีส่วนทัวร์นาเมนต์ (<code>tournaments</code>)';
+    box.innerHTML = `<h3>⛔ หลังบ้านยังบันทึกข้อมูลไม่ได้</h3>
+      <div>${why} ข้อมูลที่เพิ่ม เช่น ห้องเรียน ทัวร์นาเมนต์ ค่าตั้งค่า จะขึ้นมาแวบหนึ่งแล้วหายไป</div>
+      <b>วิธีแก้</b>
+      <ol>
+        <li>เปิด <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> เลือกโปรเจกต์ของเกมนี้</li>
+        <li>เมนูซ้าย Build → <b>Realtime Database</b> → แท็บ <b>Rules</b></li>
+        <li>ลบกฎเดิมทั้งหมด แล้ววางเนื้อหาจากไฟล์ <code>database.rules.json</code> รุ่นล่าสุด</li>
+        <li>แทนคำว่า <code>TEACHER_EMAIL</code> ให้ครบทั้ง <b>8 จุด</b> ด้วยอีเมล <b>${esc(email)}</b> (ตัวพิมพ์เล็กทั้งหมด) <button class="btn gh sm" id="acCopy">📋 คัดลอกอีเมล</button></li>
+        <li>กด <b>Publish</b> แล้วกลับมากดปุ่มด้านล่าง</li>
+      </ol>
+      <button class="btn sm" id="acRetry">🔄 ตรวจสิทธิ์อีกครั้ง</button>
+      <div class="mut" style="font-size:.8rem;margin-top:6px">รายละเอียด: ${esc(write || tour)}</div>`;
+    box.classList.remove('hide');
+    $('#acCopy').onclick = () => copyText(email, 'คัดลอกอีเมลนี้');
+    $('#acRetry').onclick = async () => {
+      await checkAccess(u);
+      if (box.classList.contains('hide')) { toast('✅ สิทธิ์ถูกต้องแล้ว บันทึกข้อมูลได้'); setTimeout(() => location.reload(), 1200); }
+    };
+  }
   function permErr(e) {
     toast('⚠️ อ่านข้อมูลไม่ได้: ' + esc(e.message) + '<br>ตรวจว่าใส่อีเมลครูในกฎฐานข้อมูล (Rules) ถูกต้อง');
   }
@@ -100,8 +168,8 @@
         <td class="mut" style="font-size:.85rem">${thaiTime(r.createdAt)}</td>
         <td><button class="btn gh sm" data-delroom="${r.code}">ลบ</button></td></tr>`;
     }).join('');
-    $$('[data-delroom]').forEach(b => b.onclick = () => {
-      if (confirm('ลบห้อง ' + b.dataset.delroom + ' ? นักเรียนในห้องจะถูกพากลับหน้าหลัก')) db.ref('rooms/' + b.dataset.delroom).remove();
+    $$('[data-delroom]').forEach(b => b.onclick = async () => {
+      if (await ask('ลบห้อง ' + b.dataset.delroom + ' ?', 'นักเรียนในห้องจะถูกพากลับหน้าหลัก')) save(db.ref('rooms/' + b.dataset.delroom).remove(), 'ลบห้องแล้ว');
     });
   }
   $('#rmOld').onclick = async () => {
@@ -112,12 +180,12 @@
     });
     const n = Object.keys(upd).length;
     if (!n) return toast('ไม่มีห้องที่ต้องลบ');
-    if (!confirm(`ลบ ${n} ห้อง ?`)) return;
-    await db.ref('rooms').update(upd); toast(`ลบแล้ว ${n} ห้อง`);
+    if (!(await ask(`ลบ ${n} ห้อง ?`, 'ลบห้องที่จบแล้วหรือค้างนานเกิน 6 ชั่วโมง'))) return;
+    save(db.ref('rooms').update(upd), `ลบแล้ว ${n} ห้อง`);
   };
   $('#rmAll').onclick = async () => {
-    if (!confirm('ลบทุกห้อง? นักเรียนที่กำลังเล่นอยู่จะถูกพากลับหน้าหลัก')) return;
-    await db.ref('rooms').remove(); toast('ลบทุกห้องแล้ว');
+    if (!(await ask('ลบทุกห้อง?', 'นักเรียนที่กำลังเล่นอยู่จะถูกพากลับหน้าหลัก', 'ลบทุกห้อง'))) return;
+    save(db.ref('rooms').remove(), 'ลบทุกห้องแล้ว');
   };
 
   function renderBoard() {
@@ -132,14 +200,14 @@
         <td>${p.games || 0}</td><td>${p.wins || 0}</td><td>${p.correct || 0}</td><td>${p.wrong || 0}</td><td>${acc}</td>
         <td>${Object.keys(p.badges || {}).length}</td><td><button class="btn gh sm" data-delp="${p.id}">ลบ</button></td></tr>`;
     }).join('');
-    $$('[data-delp]').forEach(b => b.onclick = () => {
+    $$('[data-delp]').forEach(b => b.onclick = async () => {
       const p = profiles[b.dataset.delp];
-      if (confirm(`ลบคะแนนของ "${p && (p.player || p.name)}" ?`)) db.ref('profiles/' + b.dataset.delp).remove();
+      if (await ask(`ลบคะแนนของ "${p && (p.player || p.name)}" ?`, 'XP เหรียญ และสถิติของผู้เล่นคนนี้จะหายไป')) save(db.ref('profiles/' + b.dataset.delp).remove(), 'ลบแล้ว');
     });
   }
   $('#bdReset').onclick = async () => {
-    if (!confirm('รีเซ็ตคะแนน XP เหรียญ และสถิติของนักเรียนทุกคน? (ย้อนกลับไม่ได้)')) return;
-    await db.ref('profiles').remove(); toast('รีเซ็ตแล้ว');
+    if (!(await ask('รีเซ็ตคะแนนทุกคน?', 'XP เหรียญ และสถิติของนักเรียนทุกคนจะหายไป <b>ย้อนกลับไม่ได้</b>', 'รีเซ็ต', '⚠️'))) return;
+    save(db.ref('profiles').remove(), 'รีเซ็ตแล้ว');
   };
 
   // ---------- ความเข้าใจผิด ----------
@@ -182,8 +250,8 @@
   }
   $('#msRange').onchange = renderMistakes;
   $('#msClear').onclick = async () => {
-    if (!confirm('ล้างข้อมูลความเข้าใจผิดทั้งหมด? (ย้อนกลับไม่ได้)')) return;
-    await db.ref('mistakes').remove(); toast('ล้างข้อมูลแล้ว');
+    if (!(await ask('ล้างข้อมูลความเข้าใจผิดทั้งหมด?', '<b>ย้อนกลับไม่ได้</b>', 'ล้างข้อมูล', '⚠️'))) return;
+    save(db.ref('mistakes').remove(), 'ล้างข้อมูลแล้ว');
   };
 
   // ---------- ทัวร์นาเมนต์ ----------
@@ -215,12 +283,14 @@
   $('#tfCreate').onclick = async () => {
     const name = $('#tfName').value.trim() || 'ทัวร์นาเมนต์';
     const cap = Math.max(2, Math.min(60, parseInt($('#tfCap').value, 10) || 0));
-    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, status: 'open', createdAt: Date.now() };
-    for (let i = 0; i < 10; i++) {
-      const tid = String(100000 + Math.floor(Math.random() * 900000));
-      const r = await db.ref('tournaments/' + tid).transaction(cur => (cur ? undefined : T));
-      if (r.committed) { toast('สร้างแล้ว รหัส ' + tid); openTour(tid); return; }
-    }
+    const T = { name, type: $('#tfType').value, cap, turnTime: +$('#tfTimer').value, collect: +$('#tfCollect').value, groupSize: +$('#tfGroup').value, advance: +$('#tfAdv').value, status: 'open', createdAt: Date.now() };
+    try {
+      for (let i = 0; i < 10; i++) {
+        const tid = String(100000 + Math.floor(Math.random() * 900000));
+        const r = await db.ref('tournaments/' + tid).transaction(cur => (cur ? undefined : T));
+        if (r.committed) { toast('สร้างแล้ว รหัส ' + tid); openTour(tid); return; }
+      }
+    } catch (e) { return toast(failMsg(e)); }
     toast('สร้างไม่สำเร็จ ลองใหม่');
   };
   function renderTours() {
@@ -230,7 +300,7 @@
       <button class="btn sec sm" data-topen="${t.id}">เปิด</button><button class="btn gh sm" data-tdel="${t.id}">ลบ</button></div>`).join('')
       : '<p class="mut">ยังไม่มีทัวร์นาเมนต์</p>';
     $$('[data-topen]').forEach(b => b.onclick = () => openTour(b.dataset.topen));
-    $$('[data-tdel]').forEach(b => b.onclick = () => { if (confirm('ลบทัวร์นาเมนต์นี้? (ห้องแข่งที่ค้างอยู่ลบได้ที่แท็บห้องเล่น)')) { if (openTid === b.dataset.tdel) closeTour(); db.ref('tournaments/' + b.dataset.tdel).remove(); } });
+    $$('[data-tdel]').forEach(b => b.onclick = async () => { if (await ask('ลบทัวร์นาเมนต์นี้?', 'ห้องแข่งที่ค้างอยู่ลบได้ที่แท็บห้องเล่น')) { if (openTid === b.dataset.tdel) closeTour(); save(db.ref('tournaments/' + b.dataset.tdel).remove(), 'ลบทัวร์นาเมนต์แล้ว'); } });
     if (openTid) renderTourDetail();
   }
   let tickTimer = null, clockTimer = null;
@@ -260,20 +330,20 @@
         <div class="mut" style="font-size:.85rem;word-break:break-all">${esc(link)}</div>
         <div class="tools" style="margin-top:8px"><button class="btn sec sm" id="tdCopy">📋 คัดลอกลิงก์</button>
         ${T.status === 'open' ? `<button class="btn sm" id="tdStart" ${ps.length < 2 ? 'disabled' : ''}>▶ เริ่มแข่งเลยด้วยผู้สมัคร ${ps.length} คน</button>` : ''}</div>
-        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'}</div>
+        <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละ ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน` : 'ชนะ 3 เสมอ 1 แพ้ 0 · คู่ละ 2 เกมสลับคนเริ่ม'} · จับเวลาต่อตา ${T.turnTime ? T.turnTime + ' วินาที' : 'ไม่จับ'} · เก็บกองเมื่อครบ ${window.RatioEngine.collectOf(T.collect)} ใบ</div>
       </div></div>
       <h3>ผู้สมัคร ${ps.length}/${T.cap} คน</h3>
       <div class="setcards" style="margin-bottom:10px">${ps.map(p => `<span class="pool">${esc(p.name)} <span class="mut" style="font-size:.8rem">${esc(p.cls || '')}</span>${T.status === 'open' ? ` <button class="btn gh sm" data-kick="${esc(p.k)}">✕</button>` : ''}</span>`).join('') || '<span class="mut">ยังไม่มีผู้สมัคร</span>'}</div>`;
     h += TR.html(T, { now: Date.now(), watch: code => ` <a class="btn gh sm" href="${gameUrl()}?watch=${code}" target="_blank" rel="noopener">👁️ ชม</a>` });
     $('#tourDetail').innerHTML = h;
     $('#tdBack').onclick = closeTour;
-    $('#tdCopy').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว'), () => prompt('คัดลอกลิงก์', link)); };
+    $('#tdCopy').onclick = () => copyText(link, 'คัดลอกลิงก์ทัวร์นาเมนต์');
     const st = $('#tdStart');
     if (st) st.onclick = async () => {
-      if (!confirm(`เริ่มแข่งด้วยผู้สมัคร ${ps.length} คน? หลังเริ่มแล้วจะรับสมัครเพิ่มไม่ได้`)) return;
+      if (!(await dlg({ icon: '▶', title: `เริ่มแข่งด้วยผู้สมัคร ${ps.length} คน?`, html: 'หลังเริ่มแล้วจะรับสมัครเพิ่มไม่ได้', ok: 'เริ่มแข่ง' }))) return;
       await db.ref('tournaments/' + openTid).transaction(cur => { if (!cur) return; const X = TR.normalize(cur); if (X.status !== 'open') return; const out = TR.start(X, Date.now()); return out ? JSON.parse(JSON.stringify(out)) : undefined; });
     };
-    $$('[data-kick]').forEach(b => b.onclick = () => { if (confirm('เอาผู้เล่นคนนี้ออกจากรายการ?')) db.ref(`tournaments/${openTid}/players/${b.dataset.kick}`).remove(); });
+    $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('เอาผู้เล่นคนนี้ออกจากรายการ?', '', 'เอาออก')) save(db.ref(`tournaments/${openTid}/players/${b.dataset.kick}`).remove()); });
   }
 
   // ---------- ห้องเรียน + ผู้เล่นที่สมัคร ----------
@@ -285,8 +355,8 @@
       : '<p class="mut">ยังไม่มีห้อง กด "+ เพิ่มห้อง" เช่น ม.1/1 ม.1/2 นักเรียนจะเลือกห้องได้ตอนสมัคร</p>';
     $$('[data-delcls]').forEach(b => b.onclick = async () => {
       const c = classes[b.dataset.delcls];
-      if (!confirm(`ลบห้อง ${c.name} ออกจากรายการ? (ข้อมูลและ XP ของนักเรียนไม่ถูกลบ)`)) return;
-      await db.ref('classes/' + b.dataset.delcls).remove();
+      if (!(await ask(`ลบห้อง ${c.name} ออกจากรายการ?`, 'ข้อมูลและ XP ของนักเรียนไม่ถูกลบ'))) return;
+      save(db.ref('classes/' + b.dataset.delcls).remove(), 'ลบห้อง ' + esc(c.name) + ' แล้ว');
     });
     const opts = ids.map(id => `<option value="${esc(classes[id].name)}">${esc(classes[id].name)}</option>`).join('');
     const kb = $('#bdCls').value, kp = $('#plCls').value;
@@ -295,11 +365,10 @@
     $('#bdCls').value = kb; $('#plCls').value = kp;
   }
   $('#rsAddCls').onclick = async () => {
-    const name = (prompt('ชื่อห้องเรียน เช่น ม.1/1') || '').trim();
+    const name = await dlg({ icon: '🏫', title: 'เพิ่มห้องเรียน', html: 'นักเรียนจะเลือกห้องนี้ได้ตอนสมัครสมาชิก', input: { placeholder: 'เช่น ม.1/1' }, ok: 'เพิ่มห้อง' });
     if (!name) return;
-    if (Object.values(classes).some(c => c.name === name)) return toast('มีห้องนี้แล้ว');
-    await db.ref('classes/c' + Date.now().toString(36)).set({ name, createdAt: Date.now() });
-    toast('เพิ่มห้อง ' + esc(name) + ' แล้ว');
+    if (Object.values(classes).some(c => c.name === name)) return toast('มีห้อง ' + esc(name) + ' แล้ว');
+    save(db.ref('classes/c' + Date.now().toString(36)).set({ name, createdAt: Date.now() }), '✅ เพิ่มห้อง ' + esc(name) + ' แล้ว');
   };
   function renderPlayers() {
     const ft = $('#plType').value, fc = $('#plCls').value;
@@ -313,11 +382,11 @@
       : '<tr><td colspan="7" class="mut">ยังไม่มีผู้เล่นสมัคร</td></tr>';
     $$('[data-copy]').forEach(b => b.onclick = () => {
       const t = b.dataset.copy;
-      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('คัดลอกแล้ว: ' + esc(t)), () => prompt('คัดลอกอีเมลนี้', t));
+      copyText(t, 'คัดลอกอีเมลนี้');
     });
-    $$('[data-delpl]').forEach(b => b.onclick = () => {
+    $$('[data-delpl]').forEach(b => b.onclick = async () => {
       const p = profiles[b.dataset.delpl];
-      if (confirm(`ลบข้อมูล XP และเหรียญของ "${p && (p.player || p.name)}"? (บัญชีเข้าสู่ระบบยังอยู่ ลบได้ที่ Firebase Console)`)) db.ref('profiles/' + b.dataset.delpl).remove();
+      if (await ask(`ลบข้อมูล XP และเหรียญของ "${p && (p.player || p.name)}"?`, 'บัญชีเข้าสู่ระบบยังอยู่ ลบได้ที่ Firebase Console')) save(db.ref('profiles/' + b.dataset.delpl).remove(), 'ลบข้อมูลแล้ว');
     });
   }
   $('#plType').onchange = renderPlayers;
@@ -326,7 +395,7 @@
   $('#setSave').onclick = async () => {
     const v = parseInt($('#setCap').value, 10);
     if (!(v >= 0)) return toast('ใส่ตัวเลข 0 ขึ้นไป');
-    await db.ref('config/soloCap').set(v); toast('บันทึกแล้ว');
+    save(db.ref('config/soloCap').set(v), 'บันทึกแล้ว');
   };
 
   function renderKpi() {

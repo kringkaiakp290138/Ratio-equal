@@ -394,6 +394,7 @@
     guestName = n; try { localStorage.setItem('er_guest', n); } catch (e) { }
     return true;
   }
+  function collectOptions(sel) { let h = ''; for (let v = E.COLLECT_MIN; v <= E.COLLECT_MAX; v++) h += `<option value="${v}" ${v === sel ? 'selected' : ''}>ครบ ${v} ใบ${v === E.COLLECT ? ' (ค่าเริ่มต้น)' : ''}</option>`; return h; }
   function timerOptions(sel) { return TIMERS.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join(''); }
 
   /* ---------------- สถานะเกม ---------------- */
@@ -430,10 +431,11 @@
       <label>จำนวนบอท</label><select id="soBots">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} ตัว (เล่น ${n + 1} คน)</option>`).join('')}</select>
       <label>ระดับบอท</label><select id="soLv"><option value="easy">ง่าย</option><option value="medium" selected>ปานกลาง</option><option value="hard">ยาก</option></select>
       <label>จับเวลาต่อตา</label><select id="soTm">${timerOptions(30)}</select>
+      <label>เก็บกองได้เมื่อการ์ดในกอง</label><select id="soCol">${collectOptions(E.COLLECT)}</select>
       <label>รูปแบบการเล่น</label><select id="soMode"><option value="single">เกมเดียว</option><option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option></select>
       <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="soGo">▶ เริ่มเกม</button></div>`);
     $('#soGo').onclick = () => {
-      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, match: $('#soMode').value === 'match' };
+      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, collect: +$('#soCol').value, match: $('#soMode').value === 'match' };
       closeModal(); startSolo();
     };
   }
@@ -444,7 +446,7 @@
     G.mode = 'solo'; G.mySeat = 0; resetGameLocal();
     G.soloMatch = c.match ? { id: 'solo' + Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats, results: [] } : null;
     show('sGame');
-    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, now: Date.now(), start: 0 })));
+    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, collect: c.collect, now: Date.now(), start: 0 })));
   }
   function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; }
 
@@ -519,8 +521,13 @@
   function copyLink() {
     const url = roomLink(G.code);
     const done = () => toast('📋 คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย', 'ok');
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, () => prompt('คัดลอกลิงก์นี้', url));
-    else prompt('คัดลอกลิงก์นี้', url);
+    const manual = () => {
+      openModal(`<h2>📋 คัดลอกลิงก์นี้</h2><p class="mut" style="margin:0 0 6px">กดค้างที่ลิงก์แล้วเลือกคัดลอก</p>
+        <input id="cpLink" readonly value="${esc(url)}"><div class="acts"><button class="btn" data-close>ปิด</button></div>`);
+      const i = $('#cpLink'); i.focus(); i.select();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, manual);
+    else manual();
   }
   async function shareLink() {
     const url = roomLink(G.code);
@@ -622,6 +629,7 @@
     if (host) {
       const tt = (room.settings && room.settings.turnTime) || 0;
       $('#lbTimer').innerHTML = timerOptions(tt);
+      $('#lbCollect').innerHTML = collectOptions(E.collectOf(room.settings && room.settings.collect));
       $('#lbMode').value = room.settings && room.settings.match ? 'match' : 'single';
       $('#lbAddBot').disabled = seats.length >= MAX_SEATS;
       $('#lbStart').disabled = seats.length < 2;
@@ -642,10 +650,11 @@
     const seats = lobbySeats(room).map(x => ({ id: x.id, name: x.name, bot: x.bot, level: x.bot ? x.level : '' }));
     if (seats.length < 2) return toast('ต้องมีผู้เล่นอย่างน้อย 2 คน', 'bad');
     const tt = +$('#lbTimer').value || 0;
+    const col = E.collectOf($('#lbCollect').value);
     const matchOn = $('#lbMode').value === 'match';
-    const game = E.newGame(seats, { turnTime: tt, now: Date.now() + serverOffset, start: 0 });
+    const game = E.newGame(seats, { turnTime: tt, collect: col, now: Date.now() + serverOffset, start: 0 });
     const match = matchOn ? { id: Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats } : null;
-    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/match': matchOn })));
+    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/collect': col, 'settings/match': matchOn })));
   }
   // เกมถัดไปของแมตช์: คนเริ่มเลื่อนไปทางขวา (ตามเข็มนาฬิกา) 1 คน
   async function nextMatchGame(force) {
@@ -654,13 +663,13 @@
     if (G.mode === 'solo') {
       M.results[M.k] = { gid: s.gid, final: s.final, stats: s.stats };
       M.k++;
-      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, now: Date.now(), start: M.k })));
+      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, collect: G.soloCfg.collect, now: Date.now(), start: M.k })));
       return;
     }
     if (!force) claimHost();
     const seats = arrO(M.seats).map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' }));
     const tt = (room.settings && room.settings.turnTime) || 0;
-    const game = E.newGame(seats, { turnTime: tt, now: Date.now() + serverOffset, start: M.k + 1 });
+    const game = E.newGame(seats, { turnTime: tt, collect: s.collect, now: Date.now() + serverOffset, start: M.k + 1 });
     await G.roomRef.update(JSON.parse(JSON.stringify({
       ['match/results/' + M.k]: { gid: s.gid, final: s.final, stats: s.stats }, 'match/k': M.k + 1, game
     })));
@@ -830,8 +839,8 @@
         return;
       }
       const sum = E.pileSum(s, i);
-      h += `<div class="pile ${canDrop ? 'target' : ''} ${p.length === E.COLLECT - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
-        ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${E.COLLECT}</span>
+      h += `<div class="pile ${canDrop ? 'target' : ''} ${p.length === s.collect - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
+        ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${s.collect}</span>
         <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${E.DIRS[i]}</span></div>`;
     });
     h += `<div class="drawpile"><div class="back">⚖️</div><span>${s.draw.length}</span><small>กองจั่ว</small></div>`;
@@ -1100,7 +1109,7 @@
       <li>หงายการ์ดกลางวง 8 ใบ ตาม 8 ทิศ (ชุดละ 1 ใบ) การ์ดที่เหลือเป็นกองจั่วตรงกลาง</li>
       <li>การ์ดทุกใบมีแต้ม <b>1 ถึง 3</b> ตามความยาก (มุมซ้ายบนของการ์ด): ตัวเลขน้อย 1 แต้ม · ตัวเลขกลาง 2 แต้ม · ตัวเลขมากและการ์ดภาพ 3 แต้ม</li>
       <li>ผลัดกันเล่นตามเข็มนาฬิกา ถึงตาเรา เลือกการ์ด 1 ใบ วางบนกองที่เป็น <b>อัตราส่วนที่เท่ากัน</b></li>
-      <li>🗂️ <b>เก็บกอง</b> กองไหนครบ 6 ใบ คนที่ลงใบที่ 6 ได้เก็บกอง ได้แต้มรวมทั้ง 6 ใบ แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
+      <li>🗂️ <b>เก็บกอง</b> กองไหนมีการ์ดครบตามจำนวนที่ตั้งไว้ก่อนเริ่มเกม (3–8 ใบ ค่าเริ่มต้น 6 ใบ ดูได้จากตัวเลขใต้กอง เช่น 5/6) คนที่ลงใบสุดท้ายได้เก็บกอง ได้แต้มรวมทั้งกอง แล้วเปิดใบใหม่จากกองจั่วมาแทน</li>
       <li>ไม่มีใบไหนเท่ากับกองใดเลย → กด <b>"ไม่มีใบเท่ากัน – จั่ว"</b> จั่วจนเจอใบที่ลงได้ แล้วต้องลงใบนั้นทันที (ถ้ากองจั่วหมด = ผ่านตา)</li>
       <li>❌ วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
       <li>มีคนลงหมดมือ → เล่นต่อจนครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม</li>
@@ -1177,7 +1186,7 @@
     const ST = { open: 'รับสมัคร', running: 'กำลังแข่ง', done: 'จบแล้ว' };
     $('#tTitle').innerHTML = `<div class="ttl">🏟️ ${esc(T.name || 'ทัวร์นาเมนต์')}</div>
       <div class="mut" style="font-size:.9rem">รหัส ${esc(TOUR.tid)} · ${TR.TYPE_TH[T.type] || ''} · <span class="ttag ${T.status === 'running' ? 'live' : T.status === 'done' ? 'done' : 'wait'}">${ST[T.status] || ''}</span></div>
-      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'}</div>`;
+      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
     let me = '';
     if (T.status === 'open') {
       me += `<div class="tbox"><b>ผู้สมัคร ${n}/${T.cap} คน</b> <span class="mut" style="font-size:.85rem">ครบแล้วระบบจัดตารางให้เอง รอบแรกเริ่มหลังครบ ${Math.round(TR.FIRST_MS / 1000)} วินาที</span>`;
@@ -1262,6 +1271,7 @@
   $('#lbShare').onclick = shareLink;
   $('#lbCopy').onclick = copyLink;
   $('#lbTimer').onchange = () => { if (G.roomRef) G.roomRef.child('settings/turnTime').set(+$('#lbTimer').value || 0); };
+  $('#lbCollect').onchange = () => { if (G.roomRef) G.roomRef.child('settings/collect').set(E.collectOf($('#lbCollect').value)); };
   $('#gSound').textContent = Snd.on ? '🔊' : '🔇';
   $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').textContent = Snd.on ? '🔊' : '🔇'; };
   $('#gExit').onclick = () => {
