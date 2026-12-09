@@ -797,11 +797,49 @@
   }
 
   /* ---------------- วาดโต๊ะเกม ---------------- */
+  // จัดกองบนกระดานให้การ์ดใหญ่ที่สุดเท่าที่พื้นที่จอให้ได้: กองเรียงเป็นวงรีรอบกองจั่ว
+  // ลองขนาดการ์ดจากใหญ่ไปเล็ก เลือกขนาดแรกที่กองไม่ทับกัน ไม่ทับกองจั่ว และไม่ล้นกระดาน
+  function boardLayout(n, W, H, bs) {
+    const dcw = bs * .15, dh = dcw * 1.38;
+    const mid = { l: -dcw / 2 - 6, r: dcw / 2 + 14, t: -dh / 2 - 6, b: dh / 2 + 16 };   // กองจั่วตรงกลาง (รวมป้ายจำนวน)
+    const hit = (a, c, g) => a.l < c.r + g && c.l < a.r + g && a.t < c.b + g && c.t < a.b + g;
+    // แบบเดิม (วงกลม) ไว้เทียบ: ถ้าจอเล็กมากจนแบบใหม่ได้การ์ดเล็กกว่า ให้ใช้แบบเดิม
+    const old = Math.max(186, Math.min(W, H) - 30), legacy = { cw: Math.round(old * .165), rx: old * .37, ry: old * .37, dy: 0 };
+    for (let cw = 170; cw > legacy.cw; cw -= 2) {
+      const ch = cw * .69, tab = Math.max(cw * .14, 8);
+      const lw = Math.min(40, Math.max(24, cw * .42 + 10)), lh = Math.min(24, Math.max(16, cw * .26));   // ป้ายชื่อทิศ
+      // หนึ่งกอง = ตัวการ์ด (รวมป้ายแต้มด้านบนและป้ายนับกองมุมขวา) + ป้ายชื่อทิศด้านล่าง
+      const top = ch + tab, bot = ch + lh, halfW = Math.max(cw / 2 + 8, lw);
+      const rxMax = W / 2 - halfW - 2, ryMax = H / 2 - (top + bot) / 2 - 2;
+      if (rxMax <= 0 || ryMax <= 0) continue;
+      const rx = Math.min(rxMax, ryMax * 2.2), ry = Math.min(ryMax, rxMax * 2.2), dy = (top - bot) / 2;
+      const parts = [];
+      for (let i = 0; i < n; i++) {
+        const t = i * 2 * Math.PI / n, x = rx * Math.sin(t), y = dy - ry * Math.cos(t);
+        parts.push([{ l: x - cw / 2, r: x + cw / 2 + 8, t: y - top, b: y + ch }, { l: x - lw, r: x + lw, t: y + ch, b: y + ch + lh }]);
+      }
+      let ok = parts.every(p => !p.some(r => hit(r, mid, 2)));
+      for (let i = 0; ok && i < n; i++) for (let j = i + 1; ok && j < n; j++)
+        for (const a of parts[i]) for (const c of parts[j]) if (hit(a, c, 2)) ok = false;
+      if (ok) return { cw, rx, ry, dy };
+    }
+    return legacy;
+  }
   function fitBoard() {
-    const w = $('#gWrap'); if (!w) return;
-    const size = Math.max(220, Math.min(w.clientWidth, w.clientHeight, 900) - 34);
-    $('#gBoard').style.setProperty('--bs', size + 'px');
-    document.documentElement.style.setProperty('--bs', size + 'px');
+    const w = $('#gWrap'), b = $('#gBoard'); if (!w || !b) return;
+    const W = Math.max(220, w.clientWidth - 4), H = Math.max(220, w.clientHeight - 4), bs = Math.min(W, H, 900);
+    b.style.setProperty('--bw', W + 'px'); b.style.setProperty('--bh', H + 'px'); b.style.setProperty('--bs', bs + 'px');
+    document.documentElement.style.setProperty('--bs', bs + 'px');
+    const piles = $$('#gBoard .pile'), n = piles.length; if (!n) return;
+    const L = boardLayout(n, W, H, bs);
+    b.style.setProperty('--pcwpx', L.cw + 'px');
+    piles.forEach((el, i) => {
+      const t = i * 2 * Math.PI / n;
+      el.style.left = (W / 2 + L.rx * Math.sin(t)) + 'px';
+      el.style.top = (H / 2 + L.dy - L.ry * Math.cos(t)) + 'px';
+    });
+    const ring = $('#gBoard .ring');
+    if (ring) { const k = 1.12; ring.style.inset = `${Math.max(2, H / 2 + L.dy - L.ry * k)}px ${Math.max(2, W / 2 - L.rx * k)}px ${Math.max(2, H / 2 - L.dy - L.ry * k)}px`; }
   }
   window.addEventListener('resize', fitBoard);
   if (window.ResizeObserver) new ResizeObserver(fitBoard).observe($('#gWrap'));
@@ -838,7 +876,7 @@
     s.piles.forEach((p, i) => {
       const np = s.piles.length, dn = E.dirName(i, np);
       const a = (E.pileAngle(i, np) - 90) * Math.PI / 180;
-      const x = 50 + 37 * Math.cos(a), y = 50 + 37 * Math.sin(a);
+      const x = 50 + 37 * Math.cos(a), y = 50 + 37 * Math.sin(a);   // ตำแหน่งจริงจัดใน fitBoard()
       if (!p.length) {
         h += `<div class="pile empty" style="left:${x}%;top:${y}%"><div class="rcard emptyc">ว่าง</div><span class="dir">${dn}</span></div>`;
         return;
@@ -848,7 +886,7 @@
         ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${s.collect}</span>
         <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span><span class="dir">${dn}</span></div>`;
     });
-    h += `<div class="drawpile"><div class="back"><img src="logo.svg" alt=""></div><span>${s.draw.length}</span><small>กองจั่ว</small></div>`;
+    h += `<div class="drawpile" title="กองจั่ว"><div class="back"><img src="logo.svg" alt=""><span class="dc">กองจั่ว ${s.draw.length}</span></div></div>`;
     $('#gBoard').innerHTML = h;
     // มือเรา
     const hand = me >= 0 ? s.hands[me] : [];

@@ -34,6 +34,8 @@ h2 { margin: 0 0 12px; font-size: 1.3rem; }
 .hero { text-align: center; margin: 10px 0 16px; }
 .hero .logo { display: block; width: 132px; height: 132px; margin: 0 auto; font-size: 56px; animation: float 3s ease-in-out infinite; }
 .hlogo { width: 1.7em; height: 1.7em; vertical-align: middle; margin-right: 4px; }
+.drawpile .back { position: relative; }
+.drawpile .dc { position: absolute; left: 50%; bottom: -12px; margin: 0; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; white-space: nowrap; font: 700 .78rem var(--fu); color: #1e1b4b; background: #fde68a; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
 .drawpile .back img { width: 84%; height: auto; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
 .hero h1 { margin: 4px 0; font-size: clamp(1.4rem, 5vw, 2rem); background: linear-gradient(90deg, #fde68a, #f59e0b, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero .sub { margin: 0; color: #cbd5e1; }
@@ -156,13 +158,13 @@ select option { background: #1e1b4b; }
 
 
 .boardwrap { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.board { position: relative; width: var(--bs); height: var(--bs); }
+.board { position: relative; width: var(--bw, var(--bs)); height: var(--bh, var(--bs)); }
 .ring { position: absolute; inset: 9%; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .14); background: radial-gradient(circle, rgba(34, 211, 238, .12), transparent 65%); }
 .ring::before { content: ''; position: absolute; inset: 22%; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .08); }
-.pile { position: absolute; transform: translate(-50%, -50%); --cw: calc(var(--bs) * .165); cursor: pointer; transition: transform .2s; }
+.pile { position: absolute; transform: translate(-50%, -50%); --cw: var(--pcwpx, calc(var(--bs) * .165)); cursor: pointer; transition: transform .2s; }
 .pile .rcard { transition: box-shadow .2s, transform .2s; }
 .pile .pc { position: absolute; top: -7px; right: -7px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #4338ca; border: 2px solid #c7d2fe; font: 600 .75rem var(--fu); display: grid; place-items: center; }
-.pile .dir { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); font-size: .7rem; color: #a5b4fc; white-space: nowrap; }
+.pile .dir { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); font-size: clamp(.6rem, calc(var(--cw) * .15), .8rem); color: #a5b4fc; white-space: nowrap; }
 .pile.target .rcard { box-shadow: 0 0 0 3px var(--acc2), 0 0 22px rgba(34, 211, 238, .7); animation: wob 1.2s infinite; }
 .pile.hover .rcard { transform: scale(1.1); box-shadow: 0 0 0 4px var(--acc), 0 0 26px rgba(245, 158, 11, .9); }
 .pile.pop .rcard { animation: land .45s; }
@@ -188,14 +190,15 @@ select option { background: #1e1b4b; }
 .opp .osc { font-family: var(--fu); font-weight: 600; color: #a5f3fc; }
 .scroll { overflow-x: auto; }
 /* แต้มบนการ์ด */
-.cpt { position: absolute; top: calc(var(--cw) * .05); left: calc(var(--cw) * .05); min-width: calc(var(--cw) * .3); height: calc(var(--cw) * .26); padding: 0 calc(var(--cw) * .05); border-radius: calc(var(--cw) * .13); display: grid; place-items: center; font: 800 calc(var(--cw) * .17) var(--fu); color: #fff; z-index: 1; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+/* ป้ายแต้มยื่นออกนอกขอบบนของการ์ด จะได้ไม่บังภาพหรือตัวเลข */
+.cpt { position: absolute; top: calc(var(--cw) * -.14); left: calc(var(--cw) * .06); min-width: calc(var(--cw) * .3); height: calc(var(--cw) * .26); padding: 0 calc(var(--cw) * .05); border-radius: calc(var(--cw) * .13); display: grid; place-items: center; font: 800 calc(var(--cw) * .17) var(--fu); color: #fff; z-index: 1; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 .cpt.pos { background: #16a34a; }
 .cpt.neg { background: #dc2626; }
 .cpt.zero { background: #64748b; }
 .hcard.lock { opacity: .35; filter: grayscale(.7); }
 .status.me { color: #fde68a; animation: glow 1s infinite alternate; }
 @keyframes glow { to { text-shadow: 0 0 10px rgba(253, 230, 138, .8); } }
-.hand { display: flex; gap: 6px; overflow-x: auto; overflow-y: visible; padding: 18px 8px 8px; width: 100%; flex: none; --cw: clamp(58px, 15.5vw, 92px); scrollbar-width: thin; }
+.hand { display: flex; gap: 6px; overflow-x: auto; overflow-y: visible; padding: 20px 8px 8px; width: 100%; flex: none; --cw: clamp(58px, calc((100vw - 56px) / 5), 104px); scrollbar-width: thin; }
 .hand > :first-child { margin-left: auto; }
 .hand > :last-child { margin-right: auto; }
 .hcard { background: none; border: 0; padding: 0; cursor: pointer; transition: transform .18s; touch-action: pan-x; flex: none; }
@@ -204,7 +207,7 @@ select option { background: #1e1b4b; }
 .hcard.deal { animation: deal .5s backwards; }
 .hand.wait .hcard { filter: saturate(.6) brightness(.85); }
 @keyframes deal { from { transform: translateY(-60vh) rotate(-25deg) scale(.4); opacity: 0; } }
-.ghost { position: fixed; z-index: 90; pointer-events: none; transform: translate(-50%, -60%) rotate(-6deg) scale(1.1); --cw: clamp(58px, 15.5vw, 92px); filter: drop-shadow(0 14px 20px rgba(0, 0, 0, .5)); }
+.ghost { position: fixed; z-index: 90; pointer-events: none; transform: translate(-50%, -60%) rotate(-6deg) scale(1.1); --cw: clamp(58px, calc((100vw - 56px) / 5), 104px); filter: drop-shadow(0 14px 20px rgba(0, 0, 0, .5)); }
 
 /* ---------- card face ---------- */
 .rcard {
@@ -282,7 +285,7 @@ select option { background: #1e1b4b; }
   .opp .nm { max-width: 78px; }
 }
 @media (max-height: 640px) {
-  .hand { padding-top: 14px; --cw: clamp(52px, 13vw, 76px); }
+  .hand { padding-top: 16px; --cw: clamp(52px, 14vw, 80px); }
   .opp { padding: 3px 8px 3px 4px; font-size: .8rem; }
 }
 
@@ -324,4 +327,4 @@ select option { background: #1e1b4b; }
 .sph { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
 .sph.turn { background: rgba(245, 158, 11, .18); }
 .sph .nm { min-width: 70px; max-width: 110px; font: 600 .85rem var(--fu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sph .cards { display: flex; gap: 4px; overflow-x: auto; }
+.sph .cards { display: flex; gap: 4px; overflow-x: auto; padding-top: 9px; }
