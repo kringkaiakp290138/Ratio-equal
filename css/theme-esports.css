@@ -456,6 +456,49 @@ body .login h2 { font-size: 1.6rem; }
 body .login h2 .ico { color: var(--red); }
 body .tbar .n { font-weight: 700; }
 
+/* หัวหลังบ้าน: ชื่อระบบอยู่บรรทัดบน อีเมล + ปุ่มออกอยู่บรรทัดล่าง (จอแคบ) */
+body .head h1 { display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.2; }
+body .head h1 .hlogo { flex: none; }
+body .head h1 small { font-size: .72em; font-weight: 700; color: var(--steel); }
+body .head #aWho { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  body .head { row-gap: 8px; }
+  body .head h1 { flex: 1 1 100%; font-size: 1.25rem; }
+  body .head h1 small { display: block; margin-top: 2px; }
+  body .head h1 small .sep { display: none; }
+  body .head h1 > span { display: block; }
+  body .head #aWho { flex: 1 1 0; font-size: .9rem; }
+}
+/* แท็บเมนูหลังบ้าน (จอแคบ): แถวเดียว แสดงเฉพาะไอคอน แท็บที่เลือกจะขึ้นชื่อเมนู */
+@media (max-width: 860px) {
+  body .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  body .tabs::-webkit-scrollbar { display: none; }
+  body .tabs .btn { flex: 1 1 0; min-width: 34px; padding: 10px 4px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; font-size: 1.15rem; }
+  body .tabs .btn .tl { display: none; }
+  body .tabs .btn.on { flex: 0 0 auto; padding: 6px 8px; font-size: .8rem; line-height: 1.15; }
+  body .tabs .btn.on .tl { display: block; max-width: 84px; white-space: normal; text-align: left; }
+  body .tabs .btn.on .ico { width: 1.45em; height: 1.45em; flex: none; }
+}
+
+/* หน้าแรก: ช่องพิมพ์ชื่อและช่องเข้าสู่ระบบเป็นช่องสีขาว */
+#inName, .lgform input { color: #141a52; background: linear-gradient(180deg, #ffffff, #eef1ff); border-bottom: 3px solid #b9c3f0; box-shadow: inset 0 2px 4px rgba(20, 26, 82, .12); }
+#inName::placeholder, .lgform input::placeholder { color: #7c84b5; }
+#inName:focus, .lgform input:focus { border-bottom-color: var(--red); box-shadow: inset 0 2px 4px rgba(20, 26, 82, .12), 0 8px 16px -10px rgba(255, 122, 26, .7); }
+
+/* footer 2 ช่อง: ซ้าย = ผู้พัฒนา · ขวา = ปุ่ม Facebook page */
+.credit-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 14px; padding: 14px 16px; }
+.credit-body { min-width: 0; }
+.credit-side { display: flex; align-items: center; justify-content: center; align-self: stretch; padding-left: 14px; border-left: 1px solid var(--ink4); }
+.credit-side .credit-fb { margin-top: 0; white-space: nowrap; }
+@media (max-width: 480px) {
+  .credit-card { column-gap: 10px; padding: 12px; }
+  .credit-card .credit-seal { width: 44px; height: 58px; font-size: 1.05rem; }
+  .credit-label { font-size: .72rem; }
+  .credit-name { font-size: 1.1rem; }
+  .credit-side { padding-left: 10px; }
+  .credit-side .credit-fb { flex-direction: column; gap: 2px; width: 84px; padding: 6px 8px; white-space: normal; text-align: center; line-height: 1.15; font-size: .8rem; }
+}
+
 /* ไอคอนสถานะออนไลน์ในตารางห้อง */
 .i-dot.on { color: var(--pos); }
 .i-dot.off { color: var(--neg); }

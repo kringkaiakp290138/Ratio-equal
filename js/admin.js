@@ -137,6 +137,7 @@
   $('#aOut').onclick = () => auth.signOut();
   $$('[data-tab]').forEach(b => b.onclick = () => {
     $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+    if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // จอแคบ: เลื่อนแท็บที่เลือกให้อยู่ในจอ
     $$('.tab').forEach(t => t.classList.toggle('hide', t.id !== b.dataset.tab));
   });
 
