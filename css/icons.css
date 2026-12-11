@@ -57,4 +57,5 @@
 .i-chart { --i: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath fill="none" stroke="%23000" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square" d="M3 3v18h18"/%3E%3Cpath fill="%23000" d="M7 12h3v6H7zM12 7h3v11h-3zM17 14h3v4h-3z"/%3E%3C/svg%3E'); }
 .i-swap { --i: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath fill="none" stroke="%23000" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square" d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/%3E%3C/svg%3E'); }
 .i-logout { --i: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath fill="none" stroke="%23000" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square" d="M10 3H3v18h7M16 7l5 5-5 5M21 12H9"/%3E%3C/svg%3E'); }
+.i-pause { --i: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath fill="%23000" d="M5 3h5v18H5zM14 3h5v18h-5z"/%3E%3C/svg%3E'); }
 .i-dot.on { color: #22c55e; } .i-dot.off { color: #9ca3af; }

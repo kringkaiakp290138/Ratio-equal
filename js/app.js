@@ -380,7 +380,7 @@
     while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
   }
   function openModal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
-  function closeModal() { $('#modal').classList.remove('on'); }
+  function closeModal() { $('#modal').classList.remove('on'); if (G.paused) resumeGame(); }
   $('#modal').addEventListener('click', e => {
     if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal();
   });
@@ -465,7 +465,7 @@
     show('sGame');
     onState(E.normalize(E.newGame(seats, { turnTime: c.timer, collect: c.collect, piles: c.piles, now: Date.now(), start: 0 })));
   }
-  function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; }
+  function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; G.paused = null; }
 
   /* ---------------- โหมดออนไลน์ ---------------- */
   async function createRoom() {
@@ -742,6 +742,7 @@
       return;
     }
     if (!s || s.phase !== 'playing' || !amDriver()) return;
+    if (G.paused) return;   // พักเกม (เล่นกับบอท): เวลาและบอทหยุดรอ
     const now = nowMs();
     if (s.turnTime > 0 && now >= s.turnStart + s.turnTime * 1000 + 300) {
       const seq = s.turnSeq;
@@ -755,6 +756,7 @@
       G.botSeq = s.turnSeq;
       const seq = s.turnSeq, turn = s.turn, level = seat.bot ? seat.level : 'easy';
       setTimeout(() => {
+        if (G.paused) { G.botSeq = -1; return; }   // กดพักระหว่างบอทคิด: เล่นต่อแล้วบอทค่อยเดินใหม่
         doAction(st => {
           if (st.turnSeq !== seq || st.phase !== 'playing') return null;
           const mv = E.botMove(st, turn, level);
@@ -906,6 +908,7 @@
     // มือเรา
     const hand = me >= 0 ? s.hands[me] : [];
     $('#gEye').classList.toggle('hide', !G.spectate);
+    $('#gPause').classList.toggle('hide', !(G.mode === 'solo' && s.phase === 'playing'));   // ปุ่มพักเกม: เฉพาะเล่นกับบอท
     if (G.spectate) {
       $('#gEye').innerHTML = G.eye ? I('eyeoff') : I('eye');
       $('#gHand').innerHTML = G.eye
@@ -935,7 +938,7 @@
     const s = G.state, bar = $('#gTimer');
     if (!s || !$('#sGame').classList.contains('on')) return;
     if (!s.turnTime || s.phase !== 'playing') { bar.style.width = '100%'; bar.style.background = 'rgba(255,255,255,.15)'; return; }
-    const left = Math.max(0, s.turnStart + s.turnTime * 1000 - nowMs());
+    const left = Math.max(0, s.turnStart + s.turnTime * 1000 - (G.paused ? G.paused.at : nowMs()));
     const pct = left / (s.turnTime * 1000);
     bar.style.width = (pct * 100) + '%';
     bar.style.background = pct > .5 ? 'var(--ok)' : pct > .25 ? 'var(--acc)' : 'var(--bad)';
@@ -1321,6 +1324,25 @@
   $('#bTour').onclick = tourPrompt;
   $('#tBack').onclick = () => { closeTour(); show('sHome'); };
   $('#gEye').onclick = () => { G.eye = !G.eye; renderGame(false, -1, -1); };
+  /* พักเกม (เฉพาะเล่นกับบอท): หยุดเวลาและบอทไว้ เล่นต่อแล้วเวลาที่เหลือของตาเท่าเดิม */
+  function pauseGame() {
+    const s = G.state;
+    if (G.mode !== 'solo' || !s || s.phase !== 'playing' || G.paused) return;
+    G.paused = { at: nowMs() };
+    openModal(`<h2>${I('pause')} พักเกม</h2>
+      <p class="mut" style="margin:0 0 14px">เวลาและบอทหยุดรอไว้ กด "เล่นต่อ" เพื่อกลับไปเล่นจากจุดเดิม</p>
+      <div class="acts"><button class="btn full" id="pzGo">${I('play')} เล่นต่อ</button></div>`);
+    $('#pzGo').onclick = () => closeModal();
+  }
+  function resumeGame() {
+    const p = G.paused; G.paused = null;
+    if (!p) return;
+    const s = G.state;
+    if (G.mode === 'solo' && s && s.phase === 'playing') s.turnStart += Math.max(0, nowMs() - p.at);   // เลื่อนเวลาเริ่มตาออกไปเท่าที่พัก
+    G.botSeq = -1;
+    updateTimer();
+  }
+  $('#gPause').onclick = pauseGame;
   $('#gHelp').onclick = showHow;
   $('#gDraw').onclick = tryClaim;
   $('#gSkip').onclick = trySkip;
