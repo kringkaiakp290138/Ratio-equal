@@ -883,8 +883,33 @@
       el.style.left = (W / 2 + L.rx * Math.sin(t)) + 'px';
       el.style.top = (H / 2 + L.dy - L.ry * Math.cos(t)) + 'px';
     });
+    fitCompare(L.cw);
     const ring = $('#gBoard .ring');
     if (ring) { const k = 1.12; ring.style.inset = `${Math.max(2, H / 2 + L.dy - L.ry * k)}px ${Math.max(2, W / 2 - L.rx * k)}px ${Math.max(2, H / 2 - L.dy - L.ry * k)}px`; }
+  }
+  // กล่องการ์ดเดิม-การ์ดใหม่กลางวง: ลองวางเรียงแนวนอนและแนวตั้ง เลือกแบบที่การ์ดใหญ่ที่สุดโดยไม่ทับกองรอบ ๆ
+  // การ์ดเล็กสุด 44px ถ้าที่ไม่พอจริง ๆ ยอมทับขอบกองอื่นให้น้อยที่สุด (ทับกองที่การ์ดรอเฉลยอยู่ นับหนักกว่า)
+  function fitCompare(pcw) {
+    const cb = $('#gBoard .cmpbox'); if (!cb) return;
+    const MIN = 44;
+    const rects = sel => $$(sel).map(e => e.getBoundingClientRect());
+    const parts = rects('#gBoard .pile .rcard, #gBoard .pile .pc, #gBoard .pile .psum');
+    const pend = rects('#gBoard .pile.pending .rcard, #gBoard .pile.pending .pc, #gBoard .pile.pending .psum');
+    const ov = (a, c, g) => Math.max(0, Math.min(a.right, c.right + g) - Math.max(a.left, c.left - g)) * Math.max(0, Math.min(a.bottom, c.bottom + g) - Math.max(a.top, c.top - g));
+    const area = (list, r) => list.reduce((t, p) => t + ov(r, p, 3), 0);
+    const tryAt = (col, w) => { cb.classList.toggle('col', col); cb.style.setProperty('--ccw', w + 'px'); return cb.getBoundingClientRect(); };
+    let best = null;
+    for (const col of [false, true]) {
+      for (let w = Math.round(Math.min(pcw * 1.15, 120)); w >= MIN; w -= 2) {
+        if (!area(parts, tryAt(col, w))) { if (!best || w > best.w) best = { col, w }; break; }
+      }
+    }
+    if (!best) {   // ที่ไม่พอ: ใช้การ์ดขนาดเล็กสุด เลือกแนวที่ทับน้อยที่สุด
+      const c = [false, true].map(col => { const r = tryAt(col, MIN); return { col, w: MIN, score: area(parts, r) + 2 * area(pend, r) }; });
+      c.sort((x, y) => x.score - y.score);
+      best = c[0];
+    }
+    tryAt(best.col, best.w);
   }
   window.addEventListener('resize', fitBoard);
   if (window.ResizeObserver) new ResizeObserver(fitBoard).observe($('#gWrap'));
@@ -933,7 +958,10 @@
         ${D().cardHTML(tc, '', s.pts[tc])}<span class="pc">${p.length}/${s.collect}</span>
         ${pd ? `<span class="psum pcd">${I('target')} <b class="chalt"></b> วิ</span>` : `<span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span>`}</div>`;
     });
-    h += `<div class="drawpile" title="กองจั่ว"><div class="back"><img src="logo.svg" alt=""><span class="dc">กองจั่ว ${s.draw.length}</span></div></div>`;
+    if (s.pend && s.phase === 'playing') {   // โหมดท้าทาย: กลางวงแสดงการ์ดเดิมคู่กับการ์ดใหม่ (แทนกองจั่วชั่วคราว)
+      const pd = s.pend;
+      h += `<div class="cmpbox"><div class="cmpc"><span class="cl">การ์ดเดิม</span>${D().cardHTML(pd.top, '', s.pts[pd.top])}</div><span class="cq">?</span><div class="cmpc"><span class="cl">การ์ดใหม่</span>${D().cardHTML(pd.card, '', s.pts[pd.card])}</div></div>`;
+    } else h += `<div class="drawpile" title="กองจั่ว"><div class="back"><img src="logo.svg" alt=""><span class="dc">กองจั่ว ${s.draw.length}</span></div></div>`;
     $('#gBoard').innerHTML = h;
     // มือเรา
     const hand = me >= 0 ? s.hands[me] : [];

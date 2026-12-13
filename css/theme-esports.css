@@ -518,3 +518,11 @@ body .head #aWho { min-width: 0; overflow: hidden; text-overflow: ellipsis; whit
 @keyframes pendGlow { to { outline-color: #fff; } }
 .pile .psum.pcd { color: #fff; background: linear-gradient(180deg, #9b6bff, #5b2fd0); }   /* นับถอยหลังท้าทาย แทนป้ายรวมแต้มใต้การ์ด */
 @media (prefers-reduced-motion: reduce) { .btn.chal, .pile.pending .rcard { animation: none; } }
+/* โหมดท้าทาย: กล่องการ์ดเดิม ? การ์ดใหม่ กลางวง (ขนาดการ์ดตั้งใน fitCompare) */
+.cmpbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; --cw: var(--ccw, 48px); display: flex; align-items: flex-end; gap: 6px; padding: 6px 10px 10px; background: rgba(15, 17, 51, .9); border: 2px solid #9b6bff; box-shadow: 0 0 18px rgba(155, 107, 255, .45), 0 10px 24px rgba(3, 5, 30, .6); pointer-events: none; }
+.cmpc { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cmpc .cl { font: 800 .66rem var(--fu); color: #d9c8ff; white-space: nowrap; }
+.cmpbox .cq { align-self: center; margin-top: 14px; font: 900 1.4rem var(--fu); color: #ffc85a; }
+.cmpc:last-child .rcard { outline: 3px dashed #b78cff; outline-offset: 2px; }
+.cmpbox.col { flex-direction: column; align-items: center; gap: 2px; padding: 6px 10px 8px; }
+.cmpbox.col .cq { margin-top: 0; font-size: 1.1rem; line-height: 1; }
