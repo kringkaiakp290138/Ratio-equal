@@ -411,6 +411,7 @@
   }
   function pilesOptions(sel) { let h = ''; for (let v = E.PILES_MIN; v <= E.PILES; v++) h += `<option value="${v}" ${v === sel ? 'selected' : ''}>${v} ใบ${v === E.PILES_DEF ? ' (ค่าเริ่มต้น)' : ''}</option>`; return h; }
   function collectOptions(sel) { let h = ''; for (let v = E.COLLECT_MIN; v <= E.COLLECT_MAX; v++) h += `<option value="${v}" ${v === sel ? 'selected' : ''}>ครบ ${v} ใบ${v === E.COLLECT ? ' (ค่าเริ่มต้น)' : ''}</option>`; return h; }
+  function chalOptions(sel) { return [[0, 'ปิด (ค่าเริ่มต้น)']].concat(E.CHAL_SECS.map(v => [v, `เปิด · กดท้าทายได้ภายใน ${v} วินาที`])).map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join(''); }
   function timerOptions(sel) { return TIMERS.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join(''); }
 
   /* ---------------- สถานะเกม ---------------- */
@@ -420,7 +421,7 @@
     lastSeq: -1, lastTurnSeq: -1, gid: null, myAward: null, endShown: null, botSeq: -1, lastTick: -1
   };
 
-  function isMyTurn() { const s = G.state; return !!s && s.phase === 'playing' && s.turn === G.mySeat; }
+  function isMyTurn() { const s = G.state; return !!s && s.phase === 'playing' && !s.pend && s.turn === G.mySeat; }
 
   // ทำ action: โหมดเดี่ยวทำในเครื่อง / ออนไลน์ใช้ transaction กันชนกัน
   function doAction(fn) {
@@ -449,10 +450,11 @@
       <label>จับเวลาต่อตา</label><select id="soTm">${timerOptions(30)}</select>
       <label>จำนวนการ์ดหงายกลางวง</label><select id="soPiles">${pilesOptions(E.PILES_DEF)}</select>
       <label>เก็บกองได้เมื่อการ์ดในกอง</label><select id="soCol">${collectOptions(E.COLLECT)}</select>
+      <label>โหมดท้าทาย (วางแล้วยังไม่เฉลย ผู้เล่นอื่นกดท้าทายได้)</label><select id="soChal">${chalOptions(0)}</select>
       <label>รูปแบบการเล่น</label><select id="soMode"><option value="single">เกมเดียว</option><option value="match">แมตช์: เล่นเท่าจำนวนผู้เล่น หมุนคนเริ่ม รวมแต้ม</option></select>
       <div class="acts"><button class="btn gh" data-close>ยกเลิก</button><button class="btn" id="soGo">${I('play')} เริ่มเกม</button></div>`);
     $('#soGo').onclick = () => {
-      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, collect: +$('#soCol').value, piles: +$('#soPiles').value, match: $('#soMode').value === 'match' };
+      G.soloCfg = { bots: +$('#soBots').value, level: $('#soLv').value, timer: +$('#soTm').value, collect: +$('#soCol').value, piles: +$('#soPiles').value, chal: E.chalOf($('#soChal').value), match: $('#soMode').value === 'match' };
       closeModal(); startSolo();
     };
   }
@@ -463,9 +465,9 @@
     G.mode = 'solo'; G.mySeat = 0; resetGameLocal();
     G.soloMatch = c.match ? { id: 'solo' + Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats, results: [] } : null;
     show('sGame');
-    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, collect: c.collect, piles: c.piles, now: Date.now(), start: 0 })));
+    onState(E.normalize(E.newGame(seats, { turnTime: c.timer, collect: c.collect, piles: c.piles, chal: c.chal, now: Date.now(), start: 0 })));
   }
-  function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; G.paused = null; }
+  function resetGameLocal() { G.state = null; G.selected = null; G.lastSeq = -1; G.lastTurnSeq = -1; G.gid = null; G.myAward = null; G.endShown = null; G.botSeq = -1; G.busy = false; G.paused = null; G.chalPlan = null; G.settleSent = null; }
 
   /* ---------------- โหมดออนไลน์ ---------------- */
   async function createRoom() {
@@ -648,6 +650,7 @@
       $('#lbTimer').innerHTML = timerOptions(tt);
       $('#lbPiles').innerHTML = pilesOptions(E.pilesOf(room.settings && room.settings.piles));
       $('#lbCollect').innerHTML = collectOptions(E.collectOf(room.settings && room.settings.collect));
+      $('#lbChal').innerHTML = chalOptions(E.chalOf(room.settings && room.settings.chal));
       $('#lbMode').value = room.settings && room.settings.match ? 'match' : 'single';
       $('#lbAddBot').disabled = seats.length >= MAX_SEATS;
       $('#lbStart').disabled = seats.length < 2;
@@ -670,10 +673,11 @@
     const tt = +$('#lbTimer').value || 0;
     const col = E.collectOf($('#lbCollect').value);
     const np = E.pilesOf($('#lbPiles').value);
+    const chal = E.chalOf($('#lbChal').value);
     const matchOn = $('#lbMode').value === 'match';
-    const game = E.newGame(seats, { turnTime: tt, collect: col, piles: np, now: Date.now() + serverOffset, start: 0 });
+    const game = E.newGame(seats, { turnTime: tt, collect: col, piles: np, chal, now: Date.now() + serverOffset, start: 0 });
     const match = matchOn ? { id: Math.random().toString(36).slice(2, 10), n: seats.length, k: 0, seats } : null;
-    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/collect': col, 'settings/piles': np, 'settings/match': matchOn })));
+    await G.roomRef.update(JSON.parse(JSON.stringify({ game, status: 'playing', match, 'settings/turnTime': tt, 'settings/collect': col, 'settings/piles': np, 'settings/chal': chal, 'settings/match': matchOn })));
   }
   // เกมถัดไปของแมตช์: คนเริ่มเลื่อนไปทางขวา (ตามเข็มนาฬิกา) 1 คน
   async function nextMatchGame(force) {
@@ -682,13 +686,13 @@
     if (G.mode === 'solo') {
       M.results[M.k] = { gid: s.gid, final: s.final, stats: s.stats };
       M.k++;
-      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, collect: G.soloCfg.collect, piles: G.soloCfg.piles, now: Date.now(), start: M.k })));
+      onState(E.normalize(E.newGame(M.seats, { turnTime: G.soloCfg.timer, collect: G.soloCfg.collect, piles: G.soloCfg.piles, chal: G.soloCfg.chal, now: Date.now(), start: M.k })));
       return;
     }
     if (!force) claimHost();
     const seats = arrO(M.seats).map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' }));
     const tt = (room.settings && room.settings.turnTime) || 0;
-    const game = E.newGame(seats, { turnTime: tt, collect: s.collect, piles: s.piles.length, now: Date.now() + serverOffset, start: M.k + 1 });
+    const game = E.newGame(seats, { turnTime: tt, collect: s.collect, piles: s.piles.length, chal: s.chal, now: Date.now() + serverOffset, start: M.k + 1 });
     await G.roomRef.update(JSON.parse(JSON.stringify({
       ['match/results/' + M.k]: { gid: s.gid, final: s.final, stats: s.stats }, 'match/k': M.k + 1, game
     })));
@@ -744,6 +748,25 @@
     if (!s || s.phase !== 'playing' || !amDriver()) return;
     if (G.paused) return;   // พักเกม (เล่นกับบอท): เวลาและบอทหยุดรอ
     const now = nowMs();
+    if (s.pend) {   // โหมดท้าทาย: บอทตัดสินใจท้าทาย (ตัวที่กดเร็วที่สุดได้สิทธิ์) · หมดเวลา = ระบบเฉลย
+      const p = s.pend;
+      if (!G.chalPlan || G.chalPlan.id !== p.id) {
+        let by = -1, bt = 2;
+        s.seats.forEach((x, i) => { if (!x.bot) return; const t = E.botChallenge(s, i, x.level); if (t >= 0 && t < bt) { bt = t; by = i; } });
+        G.chalPlan = { id: p.id, by, t: by >= 0 ? p.at + bt * s.chal * 1000 : 0, sent: false };
+      }
+      const P = G.chalPlan;
+      if (P.by >= 0 && !P.sent && now >= P.t) {
+        P.sent = true;
+        doAction(st => { if (!st.pend || st.pend.id !== P.id) return null; const r = E.challenge(st, P.by, nowMs()); return r.error ? null : r.state; });
+        return;
+      }
+      if (now >= p.until + 300 && G.settleSent !== p.id) {
+        G.settleSent = p.id;
+        doAction(st => E.settle(st, p.id, nowMs())).then(ok => { if (!ok && G.settleSent === p.id) G.settleSent = null; });
+      }
+      return;
+    }
     if (s.turnTime > 0 && now >= s.turnStart + s.turnTime * 1000 + 300) {
       const seq = s.turnSeq;
       doAction(st => E.timeout(st, seq, nowMs()));
@@ -787,6 +810,11 @@
           if (last.collected) toast(`${I('layers')} ${who} เก็บกองได้ ${sign(last.csum)} แต้ม`);
           if (last.out) toast(`${I('flag')} ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
         }
+      } else if (last.type === 'pend') {
+        if (!mine) Snd.card();
+      } else if (last.type === 'chal') {
+        if (last.ok) popPile = last.pile; else shakePile = last.pile;
+        chalFeedback(s, last, mine, who);
       } else if (last.type === 'wrong') {
         shakePile = last.pile;
         if (!mine) toast(`${I('wrong')} ${who} วางผิดกอง จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
@@ -806,7 +834,7 @@
     }
     if (s.mustPlay >= 0 && s.turn === G.mySeat) G.selected = s.mustPlay;
     if (G.selected !== null && (!s.hands[G.mySeat] || !s.hands[G.mySeat].includes(G.selected))) G.selected = null;
-    if (s.phase === 'playing' && s.turn === G.mySeat && s.turnSeq !== G.lastTurnSeq) { G.lastTurnSeq = s.turnSeq; Snd.turn(); }
+    if (s.phase === 'playing' && !s.pend && s.turn === G.mySeat && s.turnSeq !== G.lastTurnSeq) { G.lastTurnSeq = s.turnSeq; Snd.turn(); }
     renderGame(isNew, popPile, shakePile);
 
     awardIfNeeded(s);
@@ -867,12 +895,12 @@
     const myTurn = isMyTurn();
     const must = myTurn && s.mustPlay >= 0;
     // หัวเกม
-    const sc = s.score[me] || { pts: 0, piles: 0, pen: 0 };
+    const sc = s.score[me] || { pts: 0, piles: 0, pen: 0, chal: 0 };
     const M = curMatch();
     const tg = G.mode === 'online' && G.room && G.room.tour ? I('bracket') + ' ' : '';
     $('#gInfo').innerHTML = G.spectate
       ? `${I('eye')} ชมห้อง ${esc(G.code)}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''}${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`
-      : `${tg}${G.mode === 'online' ? 'ห้อง ' + esc(G.code) : 'เล่นเดี่ยว'}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''} · <b class="myscore">${I('star')} ${sc.pts - (sc.pen || 0)} แต้ม · ${I('layers')} ${sc.piles} กอง</b>${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`;
+      : `${tg}${G.mode === 'online' ? 'ห้อง ' + esc(G.code) : 'เล่นเดี่ยว'}${M ? ` · เกม ${M.k + 1}/${M.n}` : ''} · <b class="myscore">${I('star')} ${sc.pts - (sc.pen || 0) + (sc.chal || 0)} แต้ม · ${I('layers')} ${sc.piles} กอง</b>${s.endRound && s.phase === 'playing' ? ' <span class="tag">รอบสุดท้าย</span>' : ''}`;
     const st = s.stats[me];
     $('#gStreak').innerHTML = st && st.streak >= 2 ? `${I('fire')}×${st.streak}` : '';
     $('#gStreak').classList.toggle('hot', !!(st && st.streak >= 3));
@@ -884,7 +912,7 @@
       const off = G.mode === 'online' && !x.bot && !isOnlineSeat(x.id);
       opp += `<div class="opp ${s.turn === i && s.phase === 'playing' ? 'turn' : ''} ${out ? 'done' : ''} ${off ? 'off' : ''}">
         <div class="av">${x.bot ? I('robot') : I('user')}</div><span class="nm">${esc(x.name)}</span>
-        <span class="cnt">${out ? I('check') : I('draw') + s.hands[i].length}</span><span class="osc">${I('star')}${s.score[i].pts - (s.score[i].pen || 0)}</span></div>`;
+        <span class="cnt">${out ? I('check') : I('draw') + s.hands[i].length}</span><span class="osc">${I('star')}${s.score[i].pts - (s.score[i].pen || 0) + (s.score[i].chal || 0)}</span></div>`;
     }
     $('#gOpps').innerHTML = opp;
     // กระดาน: กองเรียงรอบวงห่างเท่ากัน (4–8 กอง)
@@ -899,9 +927,11 @@
         return;
       }
       const sum = E.pileSum(s, i);
-      h += `<div class="pile ${canDrop ? 'target' : ''} ${p.length === s.collect - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
-        ${D().cardHTML(p[p.length - 1], '', s.pts[p[p.length - 1]])}<span class="pc">${p.length}/${s.collect}</span>
-        <span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span></div>`;
+      const pd = s.pend && s.pend.pile === i ? s.pend : null;   // โหมดท้าทาย: การ์ดที่วางรอเฉลยอยู่บนกองนี้
+      const tc = pd ? pd.card : p[p.length - 1];
+      h += `<div class="pile ${canDrop ? 'target' : ''} ${pd ? 'pending' : ''} ${p.length === s.collect - 1 ? 'ready' : ''} ${i === popPile ? 'pop' : ''} ${i === shakePile ? 'shake' : ''}" data-pile="${i}" style="left:${x}%;top:${y}%">
+        ${D().cardHTML(tc, '', s.pts[tc])}<span class="pc">${p.length}/${s.collect}</span>
+        ${pd ? `<span class="psum pcd">${I('target')} <b class="chalt"></b> วิ</span>` : `<span class="psum ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}">รวม ${sign(sum)}</span>`}</div>`;
     });
     h += `<div class="drawpile" title="กองจั่ว"><div class="back"><img src="logo.svg" alt=""><span class="dc">กองจั่ว ${s.draw.length}</span></div></div>`;
     $('#gBoard').innerHTML = h;
@@ -920,11 +950,18 @@
     $('#gHand').classList.toggle('wait', !myTurn && !G.spectate);
     // ปุ่มจั่ว
     $('#gDraw').classList.toggle('hide', !(myTurn && !must));
+    $('#gChal').classList.toggle('hide', !(s.pend && s.phase === 'playing' && !G.spectate && me >= 0 && s.pend.seat !== me));
     updateSkip();
     // ข้อความสถานะ
     const stEl = $('#gStatus');
     stEl.classList.toggle('me', myTurn);
     if (s.phase === 'ended') stEl.innerHTML = I('flag') + ' เกมจบแล้ว';
+    else if (s.pend) {
+      const pn = esc(s.seats[s.pend.seat].name), cd = ' <b class="chalt"></b> วินาที';
+      stEl.innerHTML = s.pend.seat === me ? `${I('hourglass')} วางแล้ว รอดูว่ามีใครท้าทายไหม${cd}`
+        : G.spectate || me < 0 ? `${I('target')} ${pn} วางการ์ดแล้ว รอการท้าทาย${cd}`
+        : `${I('target')} ${pn} วางการ์ดแล้ว ถ้าคิดว่าไม่เท่ากัน กด "ท้าทาย!"${cd}`;
+    }
     else if (G.spectate) stEl.innerHTML = `${I('hourglass')} ตาของ ${esc(s.seats[s.turn].name)}…`;
     else if (s.out.includes(me)) stEl.innerHTML = I('flag') + ' คุณลงหมดมือแล้ว (+3 แต้ม) — รอเพื่อนเล่นจนครบรอบ';
     else if (must) stEl.innerHTML = I('draw') + ' จั่วได้ใบที่ลงได้แล้ว! ต้องลงใบที่ไฮไลต์ทันที';
@@ -937,6 +974,13 @@
   function updateTimer() {
     const s = G.state, bar = $('#gTimer');
     if (!s || !$('#sGame').classList.contains('on')) return;
+    if (s.pend && s.phase === 'playing') {   // โหมดท้าทาย: แถบเวลาแสดงเวลาท้าทายที่เหลือ
+      const left = Math.max(0, s.pend.until - (G.paused ? G.paused.at : nowMs()));
+      bar.style.width = (left / (s.chal * 1000) * 100) + '%'; bar.style.background = 'var(--grad-v, #9b6bff)';
+      const sec = String(Math.ceil(left / 1000));
+      $$('.chalt').forEach(el => { if (el.textContent !== sec) el.textContent = sec; });
+      return;
+    }
     if (!s.turnTime || s.phase !== 'playing') { bar.style.width = '100%'; bar.style.background = 'rgba(255,255,255,.15)'; return; }
     const left = Math.max(0, s.turnStart + s.turnTime * 1000 - (G.paused ? G.paused.at : nowMs()));
     const pct = left / (s.turnTime * 1000);
@@ -954,7 +998,7 @@
     let showIt = false;
     if (s && G.mode === 'online' && isHostMe() && s.phase === 'playing') {
       const x = s.seats[s.turn];
-      showIt = !!x && !x.bot && s.turn !== G.mySeat && nowMs() - s.turnStart > SKIP_AFTER;
+      showIt = !!x && !x.bot && !s.pend && s.turn !== G.mySeat && nowMs() - s.turnStart > SKIP_AFTER;
     }
     b.classList.toggle('hide', !showIt);
   }
@@ -968,6 +1012,7 @@
 
   /* ---------------- การเล่นของเรา ---------------- */
   function selectCard(id) {
+    if (G.state && G.state.pend) { toast('รอผลการท้าทายก่อน'); return; }
     if (!isMyTurn()) { toast('ยังไม่ถึงตาของคุณ'); return; }
     if (G.state.mustPlay >= 0 && id !== G.state.mustPlay) { toast('ต้องลงใบที่จั่วได้ก่อน (ใบที่ไฮไลต์)'); return; }
     G.selected = G.selected === id ? null : id;
@@ -989,6 +1034,7 @@
     const pEl = $(`.pile[data-pile="${pile}"]`);
     const rc = pEl ? pEl.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
     const cx = rc.left + rc.width / 2, cy = rc.top;
+    if (res.pend) { Snd.card(); return; }   // โหมดท้าทาย: รอเฉลย (ผลแสดงตอนรับสถานะใหม่)
     if (res.ok) {
       Snd.ok();
       floatText('+10 XP' + (res.fast ? ' ' + I('bolt') + '+5' : ''), cx, cy);
@@ -1032,13 +1078,72 @@
       toast(`${I('draw')} จั่ว ${res.drawn.length} ใบ เจอใบที่ลงได้แล้ว! ลงใบที่ไฮไลต์ทันที`, 'ok');
     }
   }
-  function showExplain(card, res) {
-    openModal(`<h2>${I('wrong')} ยังไม่เท่ากันนะ</h2>
+  function showExplain(card, res, title) {
+    openModal(`<h2>${I('wrong')} ${title || 'ยังไม่เท่ากันนะ'}</h2>
       <div class="vs">${D().cardHTML(card)}<span class="ne">≠</span>${D().cardHTML(res.top)}</div>
       <div class="exp">${res.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
       <p class="mut" style="margin:10px 0 0">การ์ดกลับเข้ามือ ${res.drew >= 0 ? '+ จั่วโทษ 1 ใบ' : '(กองจั่วหมดแล้ว ไม่ต้องจั่ว)'} หัก 1 แต้ม และเสียตานี้</p>
       <p class="mut" style="margin:4px 0 0">${I('bulb')} เคล็ดลับ: ทำให้เป็นอย่างต่ำ หรือคูณไขว้ a × d = b × c</p>
       <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
+  }
+
+  /* โหมดท้าทาย: ผลการเฉลย (last.type === 'chal') */
+  function chalFeedback(s, L, mine, who) {
+    const me = G.mySeat, by = L.by >= 0 ? L.by : -1, byN = by >= 0 ? esc(s.seats[by].name) : '';
+    const pEl = $(`.pile[data-pile="${L.pile}"]`);
+    const rc = pEl ? pEl.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 };
+    const cx = rc.left + rc.width / 2, cy = rc.top;
+    if (mine) {   // เราเป็นคนวาง
+      if (L.ok) {
+        Snd.ok();
+        floatText('+10 XP' + (L.fast ? ' ' + I('bolt') + '+5' : ''), cx, cy);
+        toast(I('check') + ' ' + D().explainOk(L.card, L.top), 'ok');
+        if (by >= 0) toast(`${I('target')} ${byN} ท้าทายพลาด การ์ดของคุณถูกต้อง (${byN} หัก ${E.CHAL_LOSE} แต้ม)`, 'ok');
+        if (L.collected) toast(`${I('layers')} เก็บกองได้ ${sign(L.csum)} แต้ม`, 'ok');
+        else if (L.streak >= 3) setTimeout(() => floatText(`${I('fire')} ถูกติดกัน ${L.streak}!`, cx, cy + 40, '#ff7a1a'), 250);
+        if (L.out) { Snd.win(); confetti(); toast(I('flag') + ' ลงหมดมือแล้ว +3 แต้ม! รอเพื่อนเล่นจนครบรอบ', 'ok'); }
+      } else {
+        Snd.bad();
+        floatText(I('wrong') + ' -1 แต้ม', cx, cy, '#ff5a52');
+        logMistake(L.card, L.top, D().classifyIds(L.card, L.top));
+        showExplain(L.card, { top: L.top, drew: L.drew, lines: D().explain(L.card, L.top) }, by >= 0 ? `${byN} ท้าทายสำเร็จ การ์ดยังไม่เท่ากัน` : 'ยังไม่เท่ากันนะ');
+      }
+      return;
+    }
+    if (by >= 0 && by === me) {   // เราเป็นคนท้าทาย
+      const win = !L.ok;
+      win ? Snd.ok() : Snd.bad();
+      floatText(win ? `${I('target')} +${E.CHAL_WIN} แต้ม` : `${I('target')} -${E.CHAL_LOSE} แต้ม`, cx, cy, win ? '#ffc85a' : '#ff5a52');
+      const lines = win ? D().explain(L.card, L.top) : D().explainSame(L.card, L.top);
+      openModal(`<h2>${win ? I('check') + ` ท้าทายสำเร็จ! +${E.CHAL_WIN} แต้ม` : I('wrong') + ` ท้าทายพลาด -${E.CHAL_LOSE} แต้ม`}</h2>
+        <p style="margin:0 0 8px">${win ? `การ์ดที่ ${who} วาง ไม่เท่ากับการ์ดบนกอง จึงกลับเข้ามือ พร้อมจั่วโทษ 1 ใบ และหัก 1 แต้ม` : `การ์ดที่ ${who} วาง เท่ากับการ์ดบนกอง วางถูกแล้ว`}</p>
+        <div class="vs">${D().cardHTML(L.card)}<span class="ne">${win ? '≠' : '='}</span>${D().cardHTML(L.top)}</div>
+        <div class="exp">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
+        <div class="acts"><button class="btn" data-close>เข้าใจแล้ว</button></div>`);
+      return;
+    }
+    // ผู้เล่นอื่น / ผู้ชม
+    Snd.card();
+    if (by >= 0) toast(`${I('target')} ${byN} ท้าทาย${who} · ${L.ok ? `การ์ดถูกต้อง ${byN} หัก ${E.CHAL_LOSE} แต้ม` : `วางผิดจริง! ${byN} ได้ ${E.CHAL_WIN} แต้ม`}`, L.ok ? '' : 'bad');
+    else if (!L.ok) toast(`${I('wrong')} ${who} วางผิดกอง ไม่มีใครท้าทาย ระบบจับได้ การ์ดกลับเข้ามือ จั่วโทษ 1 ใบ และหัก 1 แต้ม`, 'bad');
+    if (L.ok && L.collected) toast(`${I('layers')} ${who} เก็บกองได้ ${sign(L.csum)} แต้ม`);
+    if (L.ok && L.out) toast(`${I('flag')} ${who} ลงการ์ดหมดมือแล้ว! เล่นต่ออีกจนครบรอบ`);
+  }
+  async function tryChallenge() {
+    const s = G.state;
+    if (!s || !s.pend || G.spectate || G.mySeat < 0 || G.paused) return;
+    if (s.pend.seat === G.mySeat) return toast('ท้าทายการ์ดของตัวเองไม่ได้');
+    const id = s.pend.id, btn = $('#gChal');
+    let err = null;
+    btn.disabled = true;
+    const ok = await doAction(st => {
+      if (!st.pend || st.pend.id !== id) { err = 'มีคนท้าทายไปแล้ว หรือหมดเวลาท้าทายแล้ว'; return null; }
+      const r = E.challenge(st, G.mySeat, nowMs());
+      if (r.error) { err = r.error; return null; }
+      err = null; return r.state;
+    });
+    btn.disabled = false;
+    if (!ok && err) toast(err, 'bad');
   }
 
   // แตะเลือก / แตะกอง
@@ -1049,6 +1154,7 @@
   });
   $('#gBoard').addEventListener('click', e => {
     const p = e.target.closest('.pile'); if (!p || G.spectate) return;
+    if (G.state && G.state.pend) return toast('รอผลการท้าทายก่อน');
     if (!isMyTurn()) return toast('ยังไม่ถึงตาของคุณ');
     if (G.selected === null) return toast('เลือกการ์ดในมือก่อน 1 ใบ');
     tryPlay(G.selected, +p.dataset.pile);
@@ -1114,11 +1220,11 @@
       const f = s.final[i], r = s.ranks[i];
       const end = f.left ? `ค้างมือ ${f.left} ใบ ${sg(f.bonus)}` : `หมดมือ ${sg(f.bonus)}`;
       // จอแคบ: ซ่อนคอลัมน์รายละเอียด (.dcol) แล้วแสดงรายละเอียดเป็นบรรทัดเล็กใต้ชื่อ (.sub) แทน ตารางจึงพอดีจอ
-      const sub = `เก็บ ${f.piles} กอง ${sg(f.pile)} · ${end}${f.pen ? ' · โทษ -' + f.pen : ''}`;
+      const sub = `เก็บ ${f.piles} กอง ${sg(f.pile)} · ${end}${f.pen ? ' · โทษ -' + f.pen : ''}${s.chal && f.chal ? ' · ท้าทาย ' + sg(f.chal) : ''}`;
       return `<tr class="${i === me ? 'me' : ''}"><td>${medal(r)}</td><td class="nmc">${nm(i)}<div class="sub">${sub}</div></td>
-        <td class="dcol">${f.piles} กอง ${sg(f.pile)}</td><td class="dcol">${end}</td><td class="dcol">${f.pen ? '-' + f.pen : '0'}</td><td><b>${f.total}</b></td></tr>`;
+        <td class="dcol">${f.piles} กอง ${sg(f.pile)}</td><td class="dcol">${end}</td><td class="dcol">${f.pen ? '-' + f.pen : '0'}</td>${s.chal ? `<td class="dcol">${sg(f.chal || 0)}</td>` : ''}<td><b>${f.total}</b></td></tr>`;
     }).join('');
-    const gameTable = `<div class="scroll"><table class="lbt endt"><tr><th>#</th><th>ชื่อ</th><th class="dcol">เก็บกอง</th><th class="dcol">จบเกม</th><th class="dcol">โทษ</th><th>รวม</th></tr>${gameRows}</table></div>`;
+    const gameTable = `<div class="scroll"><table class="lbt endt"><tr><th>#</th><th>ชื่อ</th><th class="dcol">เก็บกอง</th><th class="dcol">จบเกม</th><th class="dcol">โทษ</th>${s.chal ? '<th class="dcol">ท้าทาย</th>' : ''}<th>รวม</th></tr>${gameRows}</table></div>`;
     let title, body, isFinal = true, myRank;
     if (M) {
       const ms = matchStanding(M, s);
@@ -1176,8 +1282,9 @@
       <li>ไม่มีใบไหนเท่ากับกองใดเลย → กด <b>"ไม่มีใบเท่ากัน – จั่ว"</b> จั่วจนเจอใบที่ลงได้ แล้วต้องลงใบนั้นทันที (ถ้ากองจั่วหมด = ผ่านตา)</li>
       <li>${I('wrong')} วางผิดกอง หรือกดจั่วทั้งที่มีใบลงได้ → ระบบอธิบาย จั่วโทษ 1 ใบ <b>หัก 1 แต้ม</b> และเสียตา · หมดเวลา (หรือถูกเจ้าของห้องข้ามตา) → จั่วโทษ 1 ใบ และหัก 1 แต้ม</li>
       <li>มีคนลงหมดมือ → เล่นต่อจนครบรอบ (ทุกคนได้จำนวนตาเท่ากัน) แล้วจบเกม</li>
-      <li>${I('calc')} <b>แต้มรวม</b> = แต้มกองที่เก็บได้ + หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง − แต้มโทษ · แต้มเท่ากัน เก็บกองได้มากกว่าชนะ</li>
+      <li>${I('calc')} <b>แต้มรวม</b> = แต้มกองที่เก็บได้ + หมดมือ +3 / ค้างมือ หักตามแต้มบนการ์ดที่ค้าง − แต้มโทษ (+ แต้มท้าทาย ถ้าเปิดโหมดท้าทาย) · แต้มเท่ากัน เก็บกองได้มากกว่าชนะ</li>
       <li>${I('shuffle')} อัตราส่วนของทุกชุดและภาพบนการ์ด สุ่มใหม่ทุกเกม ต้องคิดทุกครั้ง จำไม่ได้</li>
+      <li>${I('target')} <b>โหมดท้าทาย</b> (เลือกเปิดได้ตอนตั้งค่าเกม 3 / 5 / 8 วินาที): วางการ์ดแล้วระบบยังไม่บอกว่าถูกหรือผิด ผู้เล่นคนอื่นกด <b>"ท้าทาย!"</b> ได้ภายในเวลาที่ตั้ง คนกดก่อนได้สิทธิ์ · ท้าทายถูก (วางผิดจริง) ผู้ท้าทาย <b>+${E.CHAL_WIN}</b> แต้ม · ท้าทายผิด (วางถูก) ผู้ท้าทาย <b>-${E.CHAL_LOSE}</b> แต้ม · วางผิดแต่ไม่มีใครท้าทาย ระบบจับได้ การ์ดกลับเข้ามือ จั่วโทษ 1 ใบ และหัก 1 แต้มตามปกติ · แต้มท้าทายรวมในแต้มรวม</li>
       <li>${I('trophy')} <b>โหมดแมตช์</b> (เลือกได้ทั้งเล่นเดี่ยวและในห้อง): เล่นเท่าจำนวนผู้เล่น ทุกคนได้เป็นคนเริ่มคนละครั้ง รวมแต้มทุกเกมหาผู้ชนะ</li>
       <li>การ์ดภาพ: นับจำนวนสิ่งของซ้ายและขวา เช่น 🍎🍎 : 🍊🍊🍊 คือ 2 : 3</li></ol>
       <p>${I('bulb')} <b>เคล็ดลับ</b> ทำให้เป็นอย่างต่ำก่อน หรือใช้การคูณไขว้ a : b = c : d เมื่อ a × d = b × c</p>
@@ -1249,7 +1356,7 @@
     const ST = { open: 'รับสมัคร', running: 'กำลังแข่ง', done: 'จบแล้ว' };
     $('#tTitle').innerHTML = `<div class="ttl">${I('bracket')} ${esc(T.name || 'ทัวร์นาเมนต์')}</div>
       <div class="mut" style="font-size:.9rem">รหัส ${esc(TOUR.tid)} · ${TR.TYPE_TH[T.type] || ''} · <span class="ttag ${T.status === 'running' ? 'live' : T.status === 'done' ? 'done' : 'wait'}">${ST[T.status] || ''}</span></div>
-      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : T.type === 'bracket' ? 'แพ้คัดออก 1 ต่อ 1 คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม ผู้ชนะเข้ารอบถัดไป · มีชิงที่ 3 · แต้มเท่ากันดูกองที่เก็บได้ แล้วดูวางผิดน้อยกว่า' : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · ผู้เล่นไม่ลงตัวเติมบอทระดับ${TR.LV_TH[T.botLevel] || TR.LV_TH.medium} · การ์ดหงาย ${E.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ</div>`;
+      <div class="mut" style="font-size:.85rem">${T.type === 'knock' ? `กลุ่มละไม่เกิน ${T.groupSize} คน · เข้ารอบกลุ่มละ ${T.advance} คน · เท่ากันดูวางผิดน้อยกว่า` : T.type === 'bracket' ? 'แพ้คัดออก 1 ต่อ 1 คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม ผู้ชนะเข้ารอบถัดไป · มีชิงที่ 3 · แต้มเท่ากันดูกองที่เก็บได้ แล้วดูวางผิดน้อยกว่า' : 'พบกันหมด คู่ละ 2 เกม (สลับคนเริ่ม) รวมแต้ม · ชนะ 3 เสมอ 1 แพ้ 0'} · ผู้เล่นไม่ลงตัวเติมบอทระดับ${TR.LV_TH[T.botLevel] || TR.LV_TH.medium} · การ์ดหงาย ${E.pilesOf(T.piles)} ใบ · เก็บกองเมื่อครบ ${E.collectOf(T.collect)} ใบ${E.chalOf(T.chal) ? ` · โหมดท้าทาย ${E.chalOf(T.chal)} วินาที` : ''}</div>`;
     let me = '';
     if (T.status === 'open') {
       me += `<div class="tbox"><b>ผู้สมัคร ${n}/${T.cap} คน</b> <span class="mut" style="font-size:.85rem">ครบแล้วระบบจัดตารางให้เอง รอบแรกเริ่มหลังครบ ${Math.round(TR.FIRST_MS / 1000)} วินาที</span>`;
@@ -1338,13 +1445,18 @@
     const p = G.paused; G.paused = null;
     if (!p) return;
     const s = G.state;
-    if (G.mode === 'solo' && s && s.phase === 'playing') s.turnStart += Math.max(0, nowMs() - p.at);   // เลื่อนเวลาเริ่มตาออกไปเท่าที่พัก
+    const dt = Math.max(0, nowMs() - p.at);
+    if (G.mode === 'solo' && s && s.phase === 'playing') {
+      s.turnStart += dt;   // เลื่อนเวลาเริ่มตาออกไปเท่าที่พัก
+      if (s.pend) { s.pend.at += dt; s.pend.until += dt; if (G.chalPlan && G.chalPlan.id === s.pend.id) G.chalPlan.t += dt; }   // เวลาท้าทายที่เหลือเท่าเดิม
+    }
     G.botSeq = -1;
     updateTimer();
   }
   $('#gPause').onclick = pauseGame;
   $('#gHelp').onclick = showHow;
   $('#gDraw').onclick = tryClaim;
+  $('#gChal').onclick = tryChallenge;
   $('#gSkip').onclick = trySkip;
   $('#lbMode').onchange = () => { if (G.roomRef) G.roomRef.child('settings/match').set($('#lbMode').value === 'match'); };
   $('#lbAddBot').onclick = addBot;
@@ -1355,6 +1467,7 @@
   $('#lbTimer').onchange = () => { if (G.roomRef) G.roomRef.child('settings/turnTime').set(+$('#lbTimer').value || 0); };
   $('#lbPiles').onchange = () => { if (G.roomRef) G.roomRef.child('settings/piles').set(E.pilesOf($('#lbPiles').value)); };
   $('#lbCollect').onchange = () => { if (G.roomRef) G.roomRef.child('settings/collect').set(E.collectOf($('#lbCollect').value)); };
+  $('#lbChal').onchange = () => { if (G.roomRef) G.roomRef.child('settings/chal').set(E.chalOf($('#lbChal').value)); };
   $('#gSound').innerHTML = Snd.on ? I('sound') : I('mute');
   $('#gSound').onclick = () => { Snd.on = !Snd.on; localStorage.setItem('er_snd', Snd.on ? '1' : '0'); $('#gSound').innerHTML = Snd.on ? I('sound') : I('mute'); };
   $('#gExit').onclick = () => {

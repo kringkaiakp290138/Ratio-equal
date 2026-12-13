@@ -110,9 +110,15 @@
     const n = seats.length, games = (T.type === 'league' || T.type === 'bracket') ? 2 : 1;
     const tot = Array(n).fill(0), piles = Array(n).fill(0), wrong = Array(n).fill(0);
     for (let g = 0; g < games; g++) {
-      let st = E.normalize(E.newGame(seats, { turnTime: 0, collect: T.collect, piles: T.piles, now: 0, start: games > 1 ? g : rnd(n) }));
+      let st = E.normalize(E.newGame(seats, { turnTime: 0, collect: T.collect, piles: T.piles, chal: T.chal, now: 0, start: games > 1 ? g : rnd(n) }));
       let guard = 0;
       while (st.phase === 'playing' && guard++ < 5000) {
+        if (st.pend) {   // โหมดท้าทาย: บอทที่กดเร็วที่สุดได้ท้าทาย ไม่มีใครกด = ระบบเฉลย
+          let by = -1, bt = 2;
+          seats.forEach((x, i) => { const t = E.botChallenge(st, i, x.level); if (t >= 0 && t < bt) { bt = t; by = i; } });
+          st = E.normalize(by >= 0 ? E.challenge(st, by, st.pend.at).state : E.settle(st, st.pend.id, st.pend.until));
+          continue;
+        }
         const mv = E.botMove(st, st.turn, seats[st.turn].level);
         const r = mv && mv.card != null ? E.play(st, st.turn, mv.card, mv.pile, 0) : E.claimNone(st, st.turn, 0);
         if (!r || r.error || !r.state) break;
@@ -262,10 +268,10 @@
     seats.forEach((x, i) => { if (!x.bot) members[x.id] = { name: x.name, joinedAt: now + i, online: false, lv: 0 }; });
     const host = (seats.find(x => !x.bot) || seats[0]).id;
     const league = T.type === 'league' || T.type === 'bracket';   // คู่ละ 2 เกม สลับคนเริ่ม
-    const game = E.newGame(seats, { turnTime: T.turnTime || 0, collect: T.collect, piles: T.piles, now, start: league ? 0 : rnd(seats.length) });
+    const game = E.newGame(seats, { turnTime: T.turnTime || 0, collect: T.collect, piles: T.piles, chal: T.chal, now, start: league ? 0 : rnd(seats.length) });
     return clone({
       host, createdAt: now, status: 'playing', members,
-      settings: { turnTime: T.turnTime || 0, collect: E.collectOf(T.collect), piles: E.pilesOf(T.piles), match: league },
+      settings: { turnTime: T.turnTime || 0, collect: E.collectOf(T.collect), piles: E.pilesOf(T.piles), chal: E.chalOf(T.chal), match: league },
       tour: { tid, r: ri, m: mi, name: T.name || '' },
       match: league ? { id: 'T' + tid + '_' + ri + '_' + mi + '_' + now.toString(36), n: 2, k: 0, seats } : null,
       game

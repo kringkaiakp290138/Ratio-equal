@@ -10,6 +10,8 @@
    - แต้มเท่ากัน → เก็บกองได้มากกว่าชนะ → ยังเท่าอีก = อันดับร่วม
    - วางผิด / กดจั่วทั้งที่มีใบลงได้ / หมดเวลา / ถูกข้ามตา → หัก 1 แต้ม
    - อัตราส่วนของแต่ละชุดและคู่ภาพ สุ่มใหม่ทุกเกม · คนเริ่ม (start) หมุนได้ในโหมดแมตช์
+   - โหมดท้าทาย (เลือก 3/5/8 วินาที ตอนตั้งค่าเกม): วางการ์ดแล้วระบบยังไม่บอกถูกผิด คนอื่นกด "ท้าทาย!" ได้ในเวลาที่ตั้ง
+     ท้าทายถูก (วางผิดจริง) ผู้ท้าทาย +2 · ท้าทายผิด ผู้ท้าทาย -1 · วางผิด (ถูกท้าทายหรือไม่ก็ตาม) = วางผิดตามปกติ การ์ดกลับเข้ามือ
    ========================================================= */
 (function (g) {
   'use strict';
@@ -26,6 +28,8 @@
   // แต้มตามตำแหน่งการ์ดในชุด (ใบที่ 1–8 = ตัวเลขคูณ 1,2,3,4,5,6,8,10 · ใบที่ 9–10 = การ์ดภาพ)
   const PTS_BY_INDEX = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3];
   const FAST_MS = 3000;
+  const CHAL_SECS = [3, 5, 8], CHAL_WIN = 2, CHAL_LOSE = 1, CHAL_GRACE = 700;
+  const chalOf = v => { v = Math.round(+v); return CHAL_SECS.includes(v) ? v : 0; };   // 0 = ปิดโหมดท้าทาย
   const DIRS = ['เหนือ', 'อีสาน', 'ตะวันออก', 'อาคเนย์', 'ใต้', 'หรดี', 'ตะวันตก', 'พายัพ'];
 
   const rnd = n => Math.floor(Math.random() * n);
@@ -43,7 +47,7 @@
     if (!deckCache[s.gid]) deckCache[s.gid] = C.makeDeck(s.bases, s.pics && s.pics.length ? s.pics : null);
     return deckCache[s.gid];
   }
-  const ZERO = () => ({ correct: 0, wrong: 0, streak: 0, best: 0, pic: 0, fast: 0, timeouts: 0, collects: 0 });
+  const ZERO = () => ({ correct: 0, wrong: 0, streak: 0, best: 0, pic: 0, fast: 0, timeouts: 0, collects: 0, chalOk: 0, chalBad: 0 });
 
   function normalize(s) {
     if (!s) return s;
@@ -60,7 +64,9 @@
     s.start = s.start || 0;
     s.out = arr(s.out);
     s.stats = Array.from({ length: n }, (_, i) => Object.assign(ZERO(), (s.stats && s.stats[i]) || {}));
-    s.score = Array.from({ length: n }, (_, i) => Object.assign({ pts: 0, piles: 0, pen: 0 }, (s.score && s.score[i]) || {}));
+    s.score = Array.from({ length: n }, (_, i) => Object.assign({ pts: 0, piles: 0, pen: 0, chal: 0 }, (s.score && s.score[i]) || {}));
+    s.chal = chalOf(s.chal);
+    s.pend = s.pend && s.pend.card !== undefined && s.pend.card !== null ? s.pend : null;
     s.final = s.final ? Array.from({ length: n }, (_, i) => s.final[i] || {}) : null;
     s.ranks = arr(s.ranks);
     s.order = arr(s.order);
@@ -96,9 +102,9 @@
       phase: 'playing',
       seats: seats.map(x => ({ id: x.id, name: x.name || '', bot: !!x.bot, level: x.level || '' })),
       hands, piles, draw: pile, pts, bases: setup.bases, pics: setup.pics,
-      start, turn: start, turnSeq: 1, turnStart: now, turnTime: opts.turnTime || 0, collect: collectOf(opts.collect),
+      start, turn: start, turnSeq: 1, turnStart: now, turnTime: opts.turnTime || 0, collect: collectOf(opts.collect), chal: chalOf(opts.chal), pend: null,
       out: [], endRound: false, passStreak: 0, mustPlay: -1,
-      stats: seats.map(ZERO), score: seats.map(() => ({ pts: 0, piles: 0, pen: 0 })),
+      stats: seats.map(ZERO), score: seats.map(() => ({ pts: 0, piles: 0, pen: 0, chal: 0 })),
       final: null, ranks: [], order: [],
       seq: 0, last: { seq: 0, type: 'start' }, startedAt: now
     };
@@ -122,8 +128,8 @@
       const hand = s.hands[i];
       const handPts = hand.reduce((a, c) => a + s.pts[c], 0);
       const bonus = hand.length ? -handPts : OUT_BONUS;
-      const pen = s.score[i].pen || 0;
-      return { pile: s.score[i].pts, piles: s.score[i].piles, left: hand.length, handPts, bonus, pen, total: s.score[i].pts + bonus - pen * PENALTY };
+      const pen = s.score[i].pen || 0, chal = s.score[i].chal || 0;
+      return { pile: s.score[i].pts, piles: s.score[i].piles, left: hand.length, handPts, bonus, pen, chal, total: s.score[i].pts + bonus - pen * PENALTY + chal };
     });
     const F = s.final;
     const better = (a, b) => F[a].total > F[b].total || (F[a].total === F[b].total && F[a].piles > F[b].piles);
@@ -151,9 +157,37 @@
     return drew;
   }
 
+  // ลงการ์ดถูก (การ์ดออกจากมือแล้ว) → ขึ้นกอง / เก็บกอง / หมดมือ
+  function placeOk(s, seat, card, pile, fast) {
+    const D = deck(s), st = s.stats[seat], hand = s.hands[seat];
+    s.piles[pile].push(card);
+    st.correct++; st.streak++; st.best = Math.max(st.best, st.streak);
+    if (D.byId(card).pic) st.pic++;
+    if (fast) st.fast++;
+    let collect = null;
+    if (s.piles[pile].length >= s.collect) {
+      const got = s.piles[pile].slice();
+      const sum = got.reduce((a, c) => a + s.pts[c], 0);
+      s.score[seat].pts += sum; s.score[seat].piles++; st.collects++;
+      s.piles[pile] = s.draw.length ? [s.draw.pop()] : [];
+      collect = { sum, cards: got, refill: s.piles[pile].length ? s.piles[pile][0] : -1 };
+    }
+    const out = hand.length === 0;
+    if (out) { s.out.push(seat); s.endRound = true; }
+    s.passStreak = 0;
+    return { out, collect, streak: st.streak };
+  }
+  // ลงการ์ดผิด: การ์ดอยู่ในมือ จั่วโทษ 1 ใบ หัก 1 แต้ม
+  function placeBad(s, seat) {
+    const st = s.stats[seat];
+    st.wrong++; st.streak = 0;
+    return penalty(s, seat);
+  }
+
   // ลงการ์ด
   function play(s, seat, card, pile, now) {
     if (s.phase !== 'playing') return { error: 'เกมจบแล้ว' };
+    if (s.pend) return { error: 'รอผลการท้าทายก่อน' };
     if (s.turn !== seat) return { error: 'ยังไม่ถึงตาของคุณ' };
     const hand = s.hands[seat];
     const hi = hand.indexOf(card);
@@ -163,33 +197,25 @@
     if (!s.piles[pile].length) return { error: 'กองนี้ว่างแล้ว' };
     const D = deck(s);
     const top = topOf(s, pile);
-    const ok = D.same(card, top);
-    const st = s.stats[seat];
+    const fast = (now - s.turnStart) <= FAST_MS;
     s.seq++;
+    if (s.chal) {
+      // โหมดท้าทาย: วางไว้บนกองก่อน ยังไม่บอกถูกผิด รอคนท้าทายตามเวลาที่ตั้ง
+      hand.splice(hi, 1);
+      s.pend = { id: s.seq, seat, card, pile, top, fast, at: now, until: now + s.chal * 1000 };
+      s.turnSeq++;
+      s.last = { seq: s.seq, type: 'pend', seat, card, pile };
+      return { state: s, res: { pend: true } };
+    }
+    const ok = D.same(card, top);
     let res;
     if (ok) {
       hand.splice(hi, 1);
-      s.piles[pile].push(card);
-      const fast = (now - s.turnStart) <= FAST_MS;
-      st.correct++; st.streak++; st.best = Math.max(st.best, st.streak);
-      if (D.byId(card).pic) st.pic++;
-      if (fast) st.fast++;
-      let collect = null;
-      if (s.piles[pile].length >= s.collect) {
-        const got = s.piles[pile].slice();
-        const sum = got.reduce((a, c) => a + s.pts[c], 0);
-        s.score[seat].pts += sum; s.score[seat].piles++; st.collects++;
-        s.piles[pile] = s.draw.length ? [s.draw.pop()] : [];
-        collect = { sum, cards: got, refill: s.piles[pile].length ? s.piles[pile][0] : -1 };
-      }
-      const out = hand.length === 0;
-      if (out) { s.out.push(seat); s.endRound = true; }
-      s.passStreak = 0;
-      s.last = { seq: s.seq, type: 'play', seat, card, pile, top, out, fast, streak: st.streak, csum: collect ? collect.sum : 0, collected: !!collect };
-      res = { ok: true, top, fast, out, streak: st.streak, collect };
+      const r = placeOk(s, seat, card, pile, fast);
+      s.last = { seq: s.seq, type: 'play', seat, card, pile, top, out: r.out, fast, streak: r.streak, csum: r.collect ? r.collect.sum : 0, collected: !!r.collect };
+      res = { ok: true, top, fast, out: r.out, streak: r.streak, collect: r.collect };
     } else {
-      st.wrong++; st.streak = 0;
-      const drew = penalty(s, seat);
+      const drew = placeBad(s, seat);
       s.last = { seq: s.seq, type: 'wrong', seat, card, pile, top, drew };
       res = { ok: false, top, drew, lines: D.explain(card, top), mistake: D.classifyIds(card, top) };
     }
@@ -197,9 +223,48 @@
     return { state: s, res };
   }
 
+  // โหมดท้าทาย: เฉลยการ์ดที่วางค้างไว้ (by = ที่นั่งผู้ท้าทาย, -1 = ไม่มีใครท้าทาย)
+  function resolvePend(s, by, now) {
+    const p = s.pend; s.pend = null;
+    const D = deck(s), seat = p.seat;
+    const ok = D.same(p.card, p.top);
+    s.seq++;
+    const L = { seq: s.seq, type: 'chal', seat, card: p.card, pile: p.pile, top: p.top, ok, by, fast: !!p.fast };
+    if (by >= 0) {
+      if (ok) { s.score[by].chal -= CHAL_LOSE; s.stats[by].chalBad++; L.cpts = -CHAL_LOSE; }
+      else { s.score[by].chal += CHAL_WIN; s.stats[by].chalOk++; L.cpts = CHAL_WIN; }
+    }
+    if (ok) {
+      const r = placeOk(s, seat, p.card, p.pile, !!p.fast);
+      Object.assign(L, { out: r.out, streak: r.streak, csum: r.collect ? r.collect.sum : 0, collected: !!r.collect });
+    } else {
+      s.hands[seat].push(p.card);            // การ์ดกลับเข้ามือ
+      L.drew = placeBad(s, seat);
+    }
+    s.last = L;
+    advance(s, now);
+    return { state: s, res: L };
+  }
+  // กด "ท้าทาย!" (คนแรกที่กดได้สิทธิ์ · คนวางท้าทายตัวเองไม่ได้)
+  function challenge(s, seat, now) {
+    if (s.phase !== 'playing') return { error: 'เกมจบแล้ว' };
+    const p = s.pend;
+    if (!p) return { error: 'มีคนท้าทายไปแล้ว หรือหมดเวลาท้าทายแล้ว' };
+    if (!(seat >= 0 && seat < s.seats.length)) return { error: 'ผู้ชมท้าทายไม่ได้' };
+    if (seat === p.seat) return { error: 'ท้าทายการ์ดของตัวเองไม่ได้' };
+    if (now > p.until + CHAL_GRACE) return { error: 'หมดเวลาท้าทายแล้ว' };
+    return resolvePend(s, seat, now);
+  }
+  // หมดเวลาท้าทาย ไม่มีใครกด → ระบบเฉลยเอง
+  function settle(s, id, now) {
+    if (s.phase !== 'playing' || !s.pend || s.pend.id !== id || now < s.pend.until) return null;
+    return resolvePend(s, -1, now).state;
+  }
+
   // กด "ไม่มีใบเท่ากัน – จั่ว"
   function claimNone(s, seat, now) {
     if (s.phase !== 'playing') return { error: 'เกมจบแล้ว' };
+    if (s.pend) return { error: 'รอผลการท้าทายก่อน' };
     if (s.turn !== seat) return { error: 'ยังไม่ถึงตาของคุณ' };
     if (s.mustPlay >= 0) return { error: 'จั่วได้ใบที่ลงได้แล้ว ลงใบนั้นเลย' };
     const st = s.stats[seat], hand = s.hands[seat];
@@ -233,13 +298,13 @@
 
   // หมดเวลา: จั่วโทษ 1 ใบ เสียตา
   function timeout(s, seq, now) {
-    if (s.phase !== 'playing' || s.turnSeq !== seq || !s.turnTime) return null;
+    if (s.phase !== 'playing' || s.pend || s.turnSeq !== seq || !s.turnTime) return null;
     if (now < s.turnStart + s.turnTime * 1000) return null;
     return passTurn(s, 'timeout', now);
   }
   // เจ้าของห้องกดข้ามตาคนที่นั่งเฉย (ผลเหมือนหมดเวลา)
   function skip(s, seq, now) {
-    if (s.phase !== 'playing' || s.turnSeq !== seq) return null;
+    if (s.phase !== 'playing' || s.pend || s.turnSeq !== seq) return null;
     return passTurn(s, 'skip', now);
   }
   function passTurn(s, type, now) {
@@ -280,6 +345,16 @@
     });
     return best;
   }
+  /* บอทท้าทาย: คืนจังหวะที่จะกด (สัดส่วนของเวลาท้าทาย 0–1) หรือ -1 = ไม่ท้าทาย
+     ง่าย: จับผิดได้น้อยและกดช้า · ยาก: จับผิดได้บ่อยและกดเร็ว · บางครั้งท้าทายพลาด (การ์ดถูกแต่กด) */
+  const BOT_CHAL = { easy: [0.35, 0.05, 0.55, 0.4], medium: [0.6, 0.04, 0.35, 0.45], hard: [0.85, 0.02, 0.15, 0.4] };
+  function botChallenge(s, seat, level) {
+    const p = s.pend; if (!p || seat === p.seat) return -1;
+    const [hit, miss, t0, tw] = BOT_CHAL[level] || BOT_CHAL.easy;
+    const wrong = !deck(s).same(p.card, p.top);
+    if (Math.random() >= (wrong ? hit : miss)) return -1;
+    return Math.min(0.95, t0 + Math.random() * tw);
+  }
   function botDelay(level) {
     if (level === 'hard') return 900 + rnd(900);
     if (level === 'medium') return 1500 + rnd(1200);
@@ -288,6 +363,7 @@
 
   g.RatioEngine = {
     HAND, PILES, PILES_MIN, PILES_DEF, pilesOf, pileAngle, dirName, COLLECT, COLLECT_MIN, COLLECT_MAX, collectOf, OUT_BONUS, PENALTY, DIRS, FAST_MS,
-    deck, normalize, newGame, play, claimNone, timeout, skip, botMove, botDelay, moves, pileSum, topOf, shuffle
+    CHAL_SECS, CHAL_WIN, CHAL_LOSE, chalOf,
+    deck, normalize, newGame, play, claimNone, timeout, skip, challenge, settle, botMove, botChallenge, botDelay, moves, pileSum, topOf, shuffle
   };
 })(typeof window !== 'undefined' ? window : globalThis);
