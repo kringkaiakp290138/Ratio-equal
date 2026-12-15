@@ -66,9 +66,56 @@
   $('#cdRand').onclick = renderCards;
   renderCards();
 
+  /* ---------- ด่านรหัส 6 หลัก: ต้องผ่านทุกครั้งที่เปิดหน้านี้ ก่อนเห็นหน้าเข้าสู่ระบบ ----------
+     เก็บเฉพาะค่าแฮช (ไม่เก็บตัวรหัส) · ผิด 5 ครั้ง ล็อก 5 นาที
+     หมายเหตุ: เป็นด่านกันคนทั่วไปที่ทำงานในเบราว์เซอร์ ความปลอดภัยของข้อมูลจริงยังอยู่ที่บัญชีครู + กฎฐานข้อมูล */
+  const GATE_HASH = '02837765212eaed688d310fe0288d8db1ada390fbb264d798d60031633f5fa9c';
+  const GATE_SALT = 'ratio-equal-admin-gate-v1:';
+  const GATE_KEY = 'reAdminGate', GATE_MAX = 5, GATE_LOCK = 5 * 60 * 1000;
+  let gateOk = false, onUnlock = () => {}, gateTimer = null;
+  const gateRead = () => { try { return JSON.parse(localStorage.getItem(GATE_KEY)) || {}; } catch (e) { return {}; } };
+  const gateWrite = v => { try { localStorage.setItem(GATE_KEY, JSON.stringify(v)); } catch (e) { /* ไม่มีที่เก็บ */ } };
+  async function sha256(t) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  function gateLockUI() {
+    const g = gateRead(), left = (g.until || 0) - Date.now();
+    const locked = left > 0;
+    $('#gPin').disabled = locked; $('#gGo').disabled = locked;
+    clearTimeout(gateTimer);
+    if (locked) {
+      const sec = Math.ceil(left / 1000);
+      $('#gErr').textContent = `กรอกผิด ${GATE_MAX} ครั้ง ลองใหม่ได้ในอีก ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} นาที`;
+      gateTimer = setTimeout(gateLockUI, 1000);
+    } else if (g.until) { gateWrite({ fails: 0 }); $('#gErr').textContent = ''; $('#gPin').focus(); }
+    return locked;
+  }
+  async function gateTry() {
+    if (gateOk || gateLockUI()) return;
+    const v = $('#gPin').value.trim();
+    if (!/^\d{6}$/.test(v)) { $('#gErr').textContent = 'กรอกรหัสเป็นตัวเลข 6 หลัก'; return; }
+    let h = '';
+    try { h = await sha256(GATE_SALT + v); } catch (e) { $('#gErr').textContent = 'เบราว์เซอร์นี้ตรวจรหัสไม่ได้ (ต้องเปิดผ่าน https)'; return; }
+    if (h === GATE_HASH) {
+      gateOk = true; gateWrite({ fails: 0 });
+      $('#gPin').value = ''; $('#vGate').classList.add('hide');
+      onUnlock();
+      return;
+    }
+    const g = gateRead(), fails = (g.fails || 0) + 1;
+    $('#gPin').value = '';
+    if (fails >= GATE_MAX) { gateWrite({ fails: 0, until: Date.now() + GATE_LOCK }); gateLockUI(); }
+    else { gateWrite({ fails }); $('#gErr').textContent = `รหัสไม่ถูกต้อง (เหลือ ${GATE_MAX - fails} ครั้ง)`; $('#gPin').focus(); }
+  }
+  $('#gGo').onclick = gateTry;
+  $('#gPin').onkeydown = e => { if (e.key === 'Enter') gateTry(); };
+  $('#gPin').oninput = () => { $('#gPin').value = $('#gPin').value.replace(/\D/g, '').slice(0, 6); };
+  if (!gateLockUI()) $('#gPin').focus();
+
   const cfg = window.FIREBASE_CONFIG || {};
   if (!cfg.apiKey || !cfg.databaseURL || typeof firebase === 'undefined') {
-    $('#vLogin').classList.remove('hide');
+    onUnlock = () => $('#vLogin').classList.remove('hide');
     $('#aErr').textContent = 'ยังไม่ได้ใส่ค่า Firebase ในไฟล์ js/firebase-config.js';
     $('#aLogin').disabled = true;
     return;
@@ -77,7 +124,10 @@
   const auth = firebase.auth(), db = firebase.database();
   let rooms = {}, profiles = {}, mistakes = {}, classes = {}, tours = {};
 
-  auth.onAuthStateChanged(u => {
+  let authUser, authKnown = false;
+  auth.onAuthStateChanged(u => { authUser = u; authKnown = true; if (gateOk) applyUser(u); });
+  onUnlock = () => { if (authKnown) applyUser(authUser); };   // ยังไม่รู้สถานะบัญชี: รอ onAuthStateChanged
+  function applyUser(u) {
     const teacher = u && !u.isAnonymous && !/@players\.ratio-equal\.app$/.test(u.email || '');
     $('#vLogin').classList.toggle('hide', !!teacher);
     $('#vDash').classList.toggle('hide', !teacher);
@@ -92,7 +142,7 @@
     db.ref('classes').on('value', s => { classes = s.val() || {}; renderClassSelects(); renderPlayers(); }, permErr);
     db.ref('tournaments').on('value', s => { tours = s.val() || {}; renderTours(); }, permErr);
     db.ref('config').on('value', s => { const v = s.val() || {}; $('#setCap').value = typeof v.soloCap === 'number' ? v.soloCap : 300; }, permErr);
-  });
+  }
   // ตรวจสิทธิ์ของบัญชีครูทันทีที่เข้าสู่ระบบ: ถ้ากฎฐานข้อมูลไม่ตรง ข้อมูลที่เพิ่มจะ "ขึ้นมาแล้วหายไป"
   async function checkAccess(u) {
     const email = String(u.email || '').toLowerCase();

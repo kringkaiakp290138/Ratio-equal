@@ -62,11 +62,22 @@
     .acheck.ok { border-color: rgba(34, 197, 94, .5); background: rgba(20, 83, 45, .35); }
     .tcode { font: 800 2.2rem var(--fu); letter-spacing: 6px; color: #fde68a; }
     .err { color: #fca5a5; margin-top: 8px; min-height: 1.2em; }
+    .pinbox { -webkit-text-security: disc; text-security: disc; text-align: center; font: 800 1.6rem var(--fu); letter-spacing: 10px; }
     .scroll { overflow-x: auto; }
   </style>
 </head>
 <body>
   <div class="wrap">
+    <!-- ด่านรหัส 6 หลัก (ก่อนหน้าเข้าสู่ระบบ) -->
+    <div id="vGate" class="panel login">
+      <h2><i class="ico i-lock"></i> รหัสเข้าหลังบ้าน</h2>
+      <label for="gPin">รหัสผ่าน 6 หลัก</label>
+      <input id="gPin" class="pinbox" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn full" id="gGo" style="margin-top:14px">ยืนยัน</button>
+      <div class="err" id="gErr"></div>
+      <a class="btn gh full" href="index.html" style="margin-top:4px"><i class="ico i-back"></i> ไปหน้าเกมของนักเรียน</a>
+    </div>
+
     <!-- เข้าสู่ระบบ -->
     <div id="vLogin" class="panel login hide">
       <h2><i class="ico i-lock"></i> หลังบ้านครู</h2>
